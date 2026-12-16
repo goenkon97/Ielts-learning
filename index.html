@@ -2012,7 +2012,30 @@ createApp({
     const artPhrases = computed(() => (ART[artIdx.value][6] || []).map(x => ({ p: x[0], zh: x[1] })));
     const exMemo = new Map(), EXE = { p: [], k: [] };
     const exCh = (s0) => { const s = T(String(s0 || "").replace(/\*\*|\+\+/g, "")); if (!s) return EXE; let o = exMemo.get(s); if (o) return o; const P = scanPhr(s, true), K = [], seen = new Set(), cnt = {}, re = /[A-Za-z][A-Za-z'’-]*/g; let m; while ((m = re.exec(s))) { const t = m[0], lw = t.toLowerCase().replace(/’/g, "'"); const nth = cnt[lw] = (cnt[lw] === undefined ? 0 : cnt[lw] + 1); if (P.some(q => m.index < q[2] + q[0].length && m.index + t.length > q[2])) continue; const r = lookup(lw); const base = r ? r[0] : (FORM[lw] || lw); const d = DET[base] || DET[lw]; if (!d) continue; const a = d.split(","); if (!(a[3] || "").includes("i") || +a[0] <= 600) continue; if (seen.has(base)) continue; seen.add(base); let l0 = r ? r[1] : null; try { if (r && r[2] && r[2].length > 1) { const L = ctxLines(lw, r[2], ctxPosT(s, lw, nth)); if (L && L[0]) l0 = L[0]; } } catch (e) {} let ps = l0 ? l0[0] : "", zh = l0 ? l0[1].split("，")[0] : ""; const fx = FIXZ[base + "|" + ps + "|" + zh]; if (fx) { ps = fx[0]; zh = fx[1]; } K.push([t, ps, zh, base]); } const low1 = (t, at) => at === 0 && /^[A-Z](?:[a-z]|\s)/.test(t) && !/^I(?:\b|')/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;   // 只改句首那个大写字母，专有名词不在句首就不受影响
-      o = { p: P.map(x => [low1(x[0], x[2]), x[1], x[2], x[3]]), k: K }; exMemo.set(s, o); return o; };
+      /* 时态备注：例句里的短语如果是过去式/过去分词（比如 "shot up"），在中文翻译后面加括号说明它是哪个短语的什么形式，
+         例：shot up 猛涨，迅速上升（shoot up 的过去式）。
+         判断方法：拿例句里的第一个词（shot）和词库标准写法的第一个词（shoot）比——
+           · 在不规则动词表 IRR 里：IRR.shoot = ["shot"]，第 1 个是过去式，第 2 个（如果和第 1 个不同）是过去分词，比如 take → took / taken；
+             只有一个形式的（shot、laid、caught）过去式和过去分词同形，统一标"过去式"；
+           · 不在表里的规则动词：原形 + ed / d（call → called、rise 不算，rise 在表里），就是过去式；
+           · has / goes / taking 这类第三人称、-ing 形式不加备注（不是过去时，看得懂）。 */
+      const tense = (raw, key, at, zh) => { const r = raw.toLowerCase().split(/[ -]/)[0], b = key.split(" ")[0]; if (r === b || b === "be") return "";
+        // 词库里中文是名词意思的（"…的上升""对…的担忧"），说明这个短语本来是名词用法，例句里变成动词形式时不硬标，免得"concerned about 是 concern about 的过去式"这种错误备注
+        if (/^(…|对…)的/.test(zh || "")) return "";
+        // have / do / go 的特殊形式：has、does、goes、having 这些不是过去时，不标
+        if (/^(has|does|goes|having|doing|going)$/.test(r)) return "";
+        let k = "";
+        if (/^(had|did|went)$/.test(r)) k = "过去式"; else if (/^(done|gone)$/.test(r)) k = "过去分词";
+        else { const ir = IRR[b];
+          if (ir && ir.length) { if (r === ir[0]) k = "过去式"; else if (ir[1] && r === ir[1]) k = "过去分词"; }
+          else if (r === b + "ed" || r === b + "d" || r === b + b.slice(-1) + "ed" || (/[^aeiou]y$/.test(b) && r === b.slice(0, -1) + "ied")) k = "过去式"; }
+        if (!k) return "";
+        // 看前面一个词：前面是 be 动词（is / was / been…）就是被动语态，前面是 have / has / had 就是完成时——这两种情况下这个形式都是"过去分词"，不是过去式
+        //   例："is tailored to" → tailor to 的过去分词；"has fallen short of" → fall short of 的过去分词
+        const prev = (s.slice(0, at).match(/([A-Za-z']+)\s*$/) || [])[1];
+        if (prev && /^(am|is|are|was|were|be|been|being|get|gets|got|getting|has|have|had|having|'s|'re|'ve)$/i.test(prev)) k = "过去分词";
+        return k; };
+      o = { p: P.map(x => { const t = tense(x[0], x[3], x[2], x[1]); return [low1(x[0], x[2]), (x[1] || "") + (t ? "（" + x[3] + " 的" + t + "）" : ""), x[2], x[3]]; }), k: K }; exMemo.set(s, o); return o; };
     const artAuto = computed(() => { const words = [], phr = [], sw = new Set(), sp = new Set(); ART[artIdx.value][2].split("¶").forEach(para => { const raw = para.replace(/\*\*|\+\+/g, ""); (raw.match(/[^.!?]+(?:[.!?]+["”’']*|$)/g) || []).forEach(s => { const P = scanPhr(s); P.forEach(x => { if (!sp.has(x[3])) { sp.add(x[3]); phr.push({ p: x[3], zh: x[1] }); } }); scanWords(s).forEach(x => { if (P.some(q => x[2] < q[2] + q[0].length && x[2] + x[0].length > q[2])) return; if (sw.has(x[1])) return; sw.add(x[1]); const r = x[3]; let ps = r ? r[1][0] : "", zh = r ? r[1][1].split("，")[0] : ""; const fx = FIXZ[x[1] + "|" + ps + "|" + zh]; if (fx) { ps = fx[0]; zh = fx[1]; } words.push({ w: x[1], pos: ps, zh }); }); }); }); return { words, phr }; });
     const artKeysDom = ref(null); const artKeys = computed(() => artKeysDom.value || artAuto.value.words);
     watch([view, artIdx, stHtml], () => { artKeysDom.value = null; Vue.nextTick(() => { if (view.value !== "art") return; const seen = new Set(), out = []; document.querySelectorAll("article .st").forEach(st => sentKw(st).forEach(x => { if (seen.has(x[3])) return; seen.add(x[3]); out.push({ w: x[3], pos: x[1], zh: x[2] }); })); if (out.length) artKeysDom.value = out; }); }, { flush: "post" });
@@ -2247,7 +2270,7 @@ createApp({
     const pkClear = async () => { if (!confirm("删除已下载的语音包？")) return; pkStop = true; try { await window.__idbDrop(); } catch (e) {} try { for (const k of await pkLegacy()) await caches.delete(k); } catch (e) {} LOC.clear(); try { localStorage.removeItem("ielts_pk_legacy_done"); } catch (e) {} recSave(true); pack.done = 0; pack.msg = "已删除"; pkUsage(); };
     try { const r0 = recLoad(); if (r0) r0.forEach(i => LOC.add(i)); } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 293, t: "12-16 11:40" };
+    const VER = { n: 294, t: "12-16 11:55" };
     const onl = Vue.reactive({}); const ONLK = "ielts_onl_v1"; let onlC = {}; try { onlC = JSON.parse(localStorage.getItem(ONLK) || "{}"); } catch (e) { onlC = {}; }
     const onlSave = () => { try { const ks = Object.keys(onlC); if (ks.length > 400) ks.slice(0, 100).forEach(k => delete onlC[k]); localStorage.setItem(ONLK, JSON.stringify(onlC)); } catch (e) {} };
     const onlZh = Vue.reactive({}); const ZHK = "ielts_onlzh_v1"; let zhC = {}; try { zhC = JSON.parse(localStorage.getItem(ZHK) || "{}"); } catch (e) { zhC = {}; }
