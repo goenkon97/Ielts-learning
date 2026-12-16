@@ -1773,7 +1773,20 @@ createApp({
     const list = computed(() => listAll.value.slice(pgs.value.syn * 10, pgs.value.syn * 10 + 10));
     const artProg = computed(() => { const n = ACATS.map(() => 0); ART.forEach(a => { if (a[3] >= 10) n[a[5]]++; }); return { done: n.filter(x => x >= 8).length }; });
     const title = computed(() => view.value === "home" ? "IELTS" : view.value === "syn" ? "同义词替换" : view.value === "topics" ? "文章" : view.value === "cat" ? ACATS[topicCat.value][0] : view.value === "fav" ? "收藏本" : view.value === "pdet" ? "短语详情" : view.value === "detail" ? "单词详情" : view.value === "link" ? "连接词" : view.value === "phr" ? "短语" : view.value === "tips" ? "考试技巧" : view.value === "tdet" && tcur.value ? tcur.value.t : view.value === "gram" ? "语法与时态" : view.value === "gdet" && gcur.value ? gcur.value.t : ART[artIdx.value][0]);
-    const artBlocks = computed(() => { const a = ART[artIdx.value]; const z = (a[4].replace(/¶/g, "").match(/[^。！？]+(?:[。！？]+[”’」』）)]*|$)/g) || []).map(x => x.trim()).filter(Boolean); const out = []; a[2].split("¶").forEach((para, pi) => { (para.match(/[^.!?]+(?:[.!?]+["”’']*|$)/g) || []).map(x => x.trim()).filter(Boolean).forEach((s, si) => out.push({ h: T(autoMark(s)).replace(/\*\*(.+?)\*\*/g, "<mark>$1</mark>").replace(/\+\+(.+?)\+\+/g, '<mark class="pm">$1</mark>'), np: si === 0 && pi > 0 })); }); if (out.length !== z.length) return null; out.forEach((b, i) => b.zh = z[i]); return out; });
+    /* ===== 文章拆句（全站统一用这两个函数）=====
+       以前直接用正则"遇到 . ! ? 就断句"，句子中间带引号的问句会被切成两半：
+         But it does suggest that the question "Should I go to university?" || cannot be answered in general.
+       后半截 "cannot be answered…" 被当成单独一句——阅读页断句不对，导出视频时这两半在语音包里也找不到（语音是按整句生成的），
+       于是提示"有 2 句没有本机 AI 语音"。
+       修法：先照旧切，再检查——如果切出来的下一段是小写字母开头，说明它不是新句子，拼回前一句。
+       enSplit(文字)：英文拆句（同一段落内）。
+       zhSplit(文章)：中文拆句。中文没有大小写没法判断，所以照抄英文的拼接位置：英文第 i 句被拼回去，中文第 i 句也拼回去
+         （前提是拼之前中英句数一样，本来就是一句对一句的）。这篇的中文"“我该不该上大学？”这个问题……"也是同样被切成两半的。 */
+    const enSplit = (t) => { const out = []; (t.match(/[^.!?]+(?:[.!?]+["”’']*|$)/g) || []).map(x => x.trim()).filter(Boolean).forEach(x => { if (out.length && /^(?:\*\*|\+\+)?[a-z]/.test(x)) out[out.length - 1] += " " + x; else out.push(x); }); return out; };
+    const zhSplit = (a) => { const z = (a[4].replace(/¶/g, "").match(/[^。！？]+(?:[。！？]+[”’」』）)]*|$)/g) || []).map(x => x.trim()).filter(Boolean);
+      const join = []; a[2].split("¶").forEach(para => (para.replace(/\*\*|\+\+/g, "").match(/[^.!?]+(?:[.!?]+["”’']*|$)/g) || []).map(x => x.trim()).filter(Boolean).forEach((x, k) => join.push(k > 0 && /^[a-z]/.test(x))));
+      if (join.length !== z.length) return z; const out = []; z.forEach((x, i) => { if (join[i] && out.length) out[out.length - 1] += x; else out.push(x); }); return out; };
+    const artBlocks = computed(() => { const a = ART[artIdx.value]; const z = zhSplit(a); const out = []; a[2].split("¶").forEach((para, pi) => { enSplit(para).forEach((s, si) => out.push({ h: T(autoMark(s)).replace(/\*\*(.+?)\*\*/g, "<mark>$1</mark>").replace(/\+\+(.+?)\+\+/g, '<mark class="pm">$1</mark>'), np: si === 0 && pi > 0 })); }); if (out.length !== z.length) return null; out.forEach((b, i) => b.zh = z[i]); return out; });
     const trHtml = computed(() => artBlocks.value.map((b, i) => (i ? (b.np ? "<br><br>" : " ") : "") + '<span class="sg">' + b.h + '<span class="zl">' + b.zh + "</span></span>").join(""));
     const stHtml = computed(() => artBlocks.value ? artBlocks.value.map((b, i) => (i ? (b.np ? "<br><br>" : " ") : "") + '<span class="st" data-i="' + i + '">' + b.h + "</span>").join("") : articleHtml.value);
     let lpT = 0, lpFired = false, lpX = 0, lpY = 0; const lpCancel = () => clearTimeout(lpT);
@@ -1836,7 +1849,7 @@ createApp({
     const sq = ref("");
     const sugs = computed(() => { const t = sq.value.trim().toLowerCase(); if (!t) return []; let out = []; if (/[\u4e00-\u9fff]/.test(t)) { for (const k in DICT) { if (!/^[a-z][a-z -]*$/.test(k)) continue; const m = DICT[k].split("\n")[0]; if (m.includes(t)) { out.push(k); if (out.length > 400) break; } } out = out.filter(k => NU[k]).concat(out).filter((k, i, a) => a.indexOf(k) === i).slice(0, 8); } else { if (!DKEYS) DKEYS = Object.keys(DICT).filter(k => /^[a-z]+$/.test(k)); const ex = DICT[t] || FORM[t] ? [FORM[t] && !DICT[t] ? FORM[t] : t] : []; const pre = []; for (const k of DKEYS) { if (k.length >= t.length && k.startsWith(t) && k !== t) pre.push(k); } pre.sort((a, b) => (NU[b] ? 1 : 0) - (NU[a] ? 1 : 0) || a.length - b.length || (a < b ? -1 : 1)); out = ex.concat(pre).slice(0, 8); } return out.map(w => { const r = lookup(w); return { w, pos: r ? r[1][0] : "", zh: r ? r[1][1] : "" }; }); });
     const pickS = (w) => { sq.value = ""; openDetail(w); };
-    const artPairs = computed(() => { const a = ART[artIdx.value]; const e = (a[2].replace(/\*\*|\+\+/g, "").replace(/¶/g, " ").match(/[^.!?]+(?:[.!?]+["”’']*|$)/g) || []).map(x => x.trim()).filter(Boolean); const z = (a[4].replace(/¶/g, "").match(/[^。！？]+(?:[。！？]+[”’」』）)]*|$)/g) || []).map(x => x.trim()).filter(Boolean); if (e.length === z.length) return e.map((x, i) => [x, z[i]]); return [["", a[4].replace(/¶/g, " ")]]; });
+    const artPairs = computed(() => { const a = ART[artIdx.value]; const e = enSplit(a[2].replace(/\*\*|\+\+/g, "").replace(/¶/g, " ")); const z = zhSplit(a); if (e.length === z.length) return e.map((x, i) => [x, z[i]]); return [["", a[4].replace(/¶/g, " ")]]; });
     const openCat = (ci) => { topicCat.value = ci; view.value = "cat"; window.scrollTo({ top: 0 }); };
     /* ===== 导出视频：把文章每句的本机 AI 语音拼成一条音轨，配黑底字幕，在浏览器里直接编码成 mp4 ===== */
     // 原理：①从 IndexedDB 取出每句的 mp3 → ②解码成「声音采样点」(一长串小数，每秒 44100 个) → ③按时间线拼进一个大数组
@@ -1863,9 +1876,9 @@ createApp({
     // 把第 idx 篇拆成句子：英文来自原文，中文来自译文（句数对不上就只放英文）
     const expSplit = (idx) => {
       const a = ART[idx];
-      const zs = (a[4].replace(/¶/g, "").match(/[^。！？]+(?:[。！？]+[”’」』）)]*|$)/g) || []).map(x => x.trim()).filter(Boolean);
+      const zs = zhSplit(a);
       const sents = [];
-      a[2].split("¶").forEach((para) => { (para.replace(/\*\*|\+\+/g, "").match(/[^.!?]+(?:[.!?]+["”’']*|$)/g) || []).map(x => x.trim()).filter(Boolean).forEach((s, si, arr) => { sents.push({ en: s, endPara: si === arr.length - 1 }); }); });
+      a[2].split("¶").forEach((para) => { enSplit(para.replace(/\*\*|\+\+/g, "")).forEach((s, si, arr) => { sents.push({ en: s, endPara: si === arr.length - 1 }); }); });
       sents.forEach((s, i) => { s.zh = zs.length === sents.length ? zs[i] : ""; });
       return sents;
     };
@@ -2036,7 +2049,7 @@ createApp({
         if (prev && /^(am|is|are|was|were|be|been|being|get|gets|got|getting|has|have|had|having|'s|'re|'ve)$/i.test(prev)) k = "过去分词";
         return k; };
       o = { p: P.map(x => { const t = tense(x[0], x[3], x[2], x[1]); return [low1(x[0], x[2]), (x[1] || "") + (t ? "（" + x[3] + " 的" + t + "）" : ""), x[2], x[3]]; }), k: K }; exMemo.set(s, o); return o; };
-    const artAuto = computed(() => { const words = [], phr = [], sw = new Set(), sp = new Set(); ART[artIdx.value][2].split("¶").forEach(para => { const raw = para.replace(/\*\*|\+\+/g, ""); (raw.match(/[^.!?]+(?:[.!?]+["”’']*|$)/g) || []).forEach(s => { const P = scanPhr(s); P.forEach(x => { if (!sp.has(x[3])) { sp.add(x[3]); phr.push({ p: x[3], zh: x[1] }); } }); scanWords(s).forEach(x => { if (P.some(q => x[2] < q[2] + q[0].length && x[2] + x[0].length > q[2])) return; if (sw.has(x[1])) return; sw.add(x[1]); const r = x[3]; let ps = r ? r[1][0] : "", zh = r ? r[1][1].split("，")[0] : ""; const fx = FIXZ[x[1] + "|" + ps + "|" + zh]; if (fx) { ps = fx[0]; zh = fx[1]; } words.push({ w: x[1], pos: ps, zh }); }); }); }); return { words, phr }; });
+    const artAuto = computed(() => { const words = [], phr = [], sw = new Set(), sp = new Set(); ART[artIdx.value][2].split("¶").forEach(para => { const raw = para.replace(/\*\*|\+\+/g, ""); enSplit(raw).forEach(s => { const P = scanPhr(s); P.forEach(x => { if (!sp.has(x[3])) { sp.add(x[3]); phr.push({ p: x[3], zh: x[1] }); } }); scanWords(s).forEach(x => { if (P.some(q => x[2] < q[2] + q[0].length && x[2] + x[0].length > q[2])) return; if (sw.has(x[1])) return; sw.add(x[1]); const r = x[3]; let ps = r ? r[1][0] : "", zh = r ? r[1][1].split("，")[0] : ""; const fx = FIXZ[x[1] + "|" + ps + "|" + zh]; if (fx) { ps = fx[0]; zh = fx[1]; } words.push({ w: x[1], pos: ps, zh }); }); }); }); return { words, phr }; });
     const artKeysDom = ref(null); const artKeys = computed(() => artKeysDom.value || artAuto.value.words);
     watch([view, artIdx, stHtml], () => { artKeysDom.value = null; Vue.nextTick(() => { if (view.value !== "art") return; const seen = new Set(), out = []; document.querySelectorAll("article .st").forEach(st => sentKw(st).forEach(x => { if (seen.has(x[3])) return; seen.add(x[3]); out.push({ w: x[3], pos: x[1], zh: x[2] }); })); if (out.length) artKeysDom.value = out; }); }, { flush: "post" });
     const artPh = computed(() => artAuto.value.phr);
@@ -2159,7 +2172,7 @@ createApp({
       for (const k in EX) add(EX[k][0], EX[k][1], "雅思例句", 0);
       PH.forEach(r => add(r[6], r[7], "短语例句", 1));
       LK.forEach(r => add(r[6], r[7], "连接词例句", 1));
-      ART.forEach(a => { const e = (a[2].replace(/\*\*|\+\+/g, "").replace(/¶/g, " ").match(/[^.!?]+(?:[.!?]+["”’']*|$)/g) || []).map(x => x.trim()).filter(Boolean); const z = (a[4].replace(/¶/g, "").match(/[^。！？]+(?:[。！？]+[”’」』）)]*|$)/g) || []).map(x => x.trim()).filter(Boolean); if (e.length !== z.length) return; e.forEach((s, i) => { const n = s.split(/\s+/).length; if (n >= 8 && n <= 32) add(s, z[i], "话题文章 · " + ACATS[a[5]][0], 2); }); });
+      ART.forEach(a => { const e = enSplit(a[2].replace(/\*\*|\+\+/g, "").replace(/¶/g, " ")); const z = zhSplit(a); if (e.length !== z.length) return; e.forEach((s, i) => { const n = s.split(/\s+/).length; if (n >= 8 && n <= 32) add(s, z[i], "话题文章 · " + ACATS[a[5]][0], 2); }); });
       return SPOOL;
     };
     const poolFind = (c, max, skip) => {
@@ -2270,7 +2283,7 @@ createApp({
     const pkClear = async () => { if (!confirm("删除已下载的语音包？")) return; pkStop = true; try { await window.__idbDrop(); } catch (e) {} try { for (const k of await pkLegacy()) await caches.delete(k); } catch (e) {} LOC.clear(); try { localStorage.removeItem("ielts_pk_legacy_done"); } catch (e) {} recSave(true); pack.done = 0; pack.msg = "已删除"; pkUsage(); };
     try { const r0 = recLoad(); if (r0) r0.forEach(i => LOC.add(i)); } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 294, t: "12-16 11:55" };
+    const VER = { n: 295, t: "12-16 12:35" };
     const onl = Vue.reactive({}); const ONLK = "ielts_onl_v1"; let onlC = {}; try { onlC = JSON.parse(localStorage.getItem(ONLK) || "{}"); } catch (e) { onlC = {}; }
     const onlSave = () => { try { const ks = Object.keys(onlC); if (ks.length > 400) ks.slice(0, 100).forEach(k => delete onlC[k]); localStorage.setItem(ONLK, JSON.stringify(onlC)); } catch (e) {} };
     const onlZh = Vue.reactive({}); const ZHK = "ielts_onlzh_v1"; let zhC = {}; try { zhC = JSON.parse(localStorage.getItem(ZHK) || "{}"); } catch (e) { zhC = {}; }
