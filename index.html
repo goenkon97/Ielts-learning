@@ -1975,11 +1975,15 @@ createApp({
     const exportVideo = async () => {
       if (expBusy.value) return;
       if (!window.VideoEncoder || !window.AudioEncoder) { expMsg.value = "当前浏览器不支持导出（需要较新的 Chrome、Edge 或 Safari）。"; return; }
+      /* 点"导出"的这一刻，就把"导出哪一篇"和"文件名"一起定下来存进局部变量 idx / name。
+         以前文件名是视频做完后才用 artIdx.value（当前打开的文章）去取的：导出要几十秒，这期间如果你切到了另一篇，
+         artIdx 已经变成新文章，结果"旧文章的视频"被存成了"新文章的名字"。现在全程只用 idx / name，中途切换文章不会影响。 */
+      const idx = artIdx.value, name = expFile(ART[idx][0]) + ".mp4";
       expBusy.value = true; expMsg.value = "正在读取本机语音…";
       try {
-        const r = await buildVideo(artIdx.value, m => { expMsg.value = m; }, true);
+        const r = await buildVideo(idx, m => { expMsg.value = m; }, true);
         if (!r) { expMsg.value = ""; }
-        else { expSave(r.blob, expFile(ART[artIdx.value][0]) + ".mp4"); expMsg.value = "已导出 " + (r.blob.size / 1048576).toFixed(1) + " MB" + (r.miss ? "（" + r.miss + " 句无语音）" : ""); }
+        else { expSave(r.blob, name); expMsg.value = "已导出 " + (r.blob.size / 1048576).toFixed(1) + " MB" + (r.miss ? "（" + r.miss + " 句无语音）" : ""); }
       } catch (e) { expMsg.value = expErr(e); }
       expBusy.value = false;
     };
@@ -2293,7 +2297,7 @@ createApp({
     const pkClear = async () => { if (!confirm("删除已下载的语音包？")) return; pkStop = true; try { await window.__idbDrop(); } catch (e) {} try { for (const k of await pkLegacy()) await caches.delete(k); } catch (e) {} LOC.clear(); try { localStorage.removeItem("ielts_pk_legacy_done"); } catch (e) {} recSave(true); pack.done = 0; pack.msg = "已删除"; pkUsage(); };
     try { const r0 = recLoad(); if (r0) r0.forEach(i => LOC.add(i)); } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 296, t: "12-17 08:15" };
+    const VER = { n: 297, t: "12-17 22:15" };
     const onl = Vue.reactive({}); const ONLK = "ielts_onl_v1"; let onlC = {}; try { onlC = JSON.parse(localStorage.getItem(ONLK) || "{}"); } catch (e) { onlC = {}; }
     const onlSave = () => { try { const ks = Object.keys(onlC); if (ks.length > 400) ks.slice(0, 100).forEach(k => delete onlC[k]); localStorage.setItem(ONLK, JSON.stringify(onlC)); } catch (e) {} };
     const onlZh = Vue.reactive({}); const ZHK = "ielts_onlzh_v1"; let zhC = {}; try { zhC = JSON.parse(localStorage.getItem(ZHK) || "{}"); } catch (e) { zhC = {}; }
