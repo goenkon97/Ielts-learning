@@ -2073,7 +2073,13 @@ createApp({
         const prev = (s.slice(0, at).match(/([A-Za-z']+)\s*$/) || [])[1];
         if (prev && /^(am|is|are|was|were|be|been|being|get|gets|got|getting|has|have|had|having|'s|'re|'ve)$/i.test(prev)) k = "过去分词";
         return k; };
-      o = { p: P.map(x => { const t = tense(x[0], x[3], x[2], x[1]); return [low1(x[0], x[2]), (x[1] || "") + (t ? "（" + x[3] + " 的" + t + "）" : ""), x[2], x[3]]; }), k: K }; exMemo.set(s, o); return o; };
+      /* 标签上主要显示词库里的原形（shoot up），例句里的变形写法放到中文后面的括号里：
+         shoot up 猛涨，迅速上升（例句里：shot up，过去分词）
+         这样标签文字 = 语音包里的写法，点它一定是 AI 语音；同时还能看到例句里实际用的是哪个形式。
+         只是大小写或连字符不同（The cost of living / long-term）不算变形，不加括号。 */
+      const nrm = (t) => String(t).toLowerCase().replace(/[-\s]+/g, " ").trim();
+      o = { p: P.map(x => { const t = tense(x[0], x[3], x[2], x[1]); const shown = low1(x[0], x[2]); const diff = nrm(shown) !== nrm(x[3]);
+        return [diff ? x[3] : shown, (x[1] || "") + (diff ? "（例句里：" + shown + (t ? "，" + t : "") + "）" : ""), x[2], x[3]]; }), k: K }; exMemo.set(s, o); return o; };
     const artAuto = computed(() => { const words = [], phr = [], sw = new Set(), sp = new Set(); ART[artIdx.value][2].split("¶").forEach(para => { const raw = para.replace(/\*\*|\+\+/g, ""); enSplit(raw).forEach(s => { const P = scanPhr(s); P.forEach(x => { if (!sp.has(x[3])) { sp.add(x[3]); phr.push({ p: x[3], zh: x[1] }); } }); scanWords(s).forEach(x => { if (P.some(q => x[2] < q[2] + q[0].length && x[2] + x[0].length > q[2])) return; if (sw.has(x[1])) return; sw.add(x[1]); const r = x[3]; let ps = r ? r[1][0] : "", zh = r ? r[1][1].split("，")[0] : ""; const fx = FIXZ[x[1] + "|" + ps + "|" + zh]; if (fx) { ps = fx[0]; zh = fx[1]; } words.push({ w: x[1], pos: ps, zh }); }); }); }); return { words, phr }; });
     const artKeysDom = ref(null); const artKeys = computed(() => artKeysDom.value || artAuto.value.words);
     watch([view, artIdx, stHtml], () => { artKeysDom.value = null; Vue.nextTick(() => { if (view.value !== "art") return; const seen = new Set(), out = []; document.querySelectorAll("article .st").forEach(st => sentKw(st).forEach(x => { if (seen.has(x[3])) return; seen.add(x[3]); out.push({ w: x[3], pos: x[1], zh: x[2] }); })); if (out.length) artKeysDom.value = out; }); }, { flush: "post" });
@@ -2308,7 +2314,7 @@ createApp({
     const pkClear = async () => { if (!confirm("删除已下载的语音包？")) return; pkStop = true; try { await window.__idbDrop(); } catch (e) {} try { for (const k of await pkLegacy()) await caches.delete(k); } catch (e) {} LOC.clear(); try { localStorage.removeItem("ielts_pk_legacy_done"); } catch (e) {} recSave(true); pack.done = 0; pack.msg = "已删除"; pkUsage(); };
     try { const r0 = recLoad(); if (r0) r0.forEach(i => LOC.add(i)); } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 298, t: "12-18 20:20" };
+    const VER = { n: 299, t: "12-18 20:25" };
     const onl = Vue.reactive({}); const ONLK = "ielts_onl_v1"; let onlC = {}; try { onlC = JSON.parse(localStorage.getItem(ONLK) || "{}"); } catch (e) { onlC = {}; }
     const onlSave = () => { try { const ks = Object.keys(onlC); if (ks.length > 400) ks.slice(0, 100).forEach(k => delete onlC[k]); localStorage.setItem(ONLK, JSON.stringify(onlC)); } catch (e) {} };
     const onlZh = Vue.reactive({}); const ZHK = "ielts_onlzh_v1"; let zhC = {}; try { zhC = JSON.parse(localStorage.getItem(ZHK) || "{}"); } catch (e) { zhC = {}; }
