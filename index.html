@@ -660,6 +660,20 @@ html.skin-ox .fvmark.on,html.skin-ox .favstar.on{color:var(--ox-gold-d)}
 html.skin-ox .tbar .a{background:var(--ox-gold)}html.skin-ox .tbar .b{background:var(--ox-gold-d)}html.skin-ox .tbar .c{background:var(--ox-navy)}
 html.skin-ox .ftoast{background:rgba(20,33,61,.86);border-color:rgba(201,162,74,.5);color:var(--ox-paper)}   /* 提示弹窗：海军蓝半透明 */
 html.skin-ox .pkmask .pk{border-radius:6px}
+
+/* ===== 技术栈弹窗（首页 Tech Stack 按钮打开）===== */
+.tsbtn{display:inline-flex;align-items:center;gap:4px;margin:0;padding:3px 0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:currentColor}
+.tsmask{position:fixed;inset:0;z-index:9995;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:16px}
+.tsbox{width:100%;max-width:520px;max-height:86vh;overflow:auto;box-sizing:border-box;padding:18px 18px 14px;border-radius:18px;background:#fbf8f1;color:#1d1a14;box-shadow:0 12px 40px rgba(0,0,0,.25);font-style:normal;text-align:left}
+.tsh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:4px}
+.tsh b{font-size:19px}.tsh button{border:0;background:none;font-size:22px;line-height:1;color:#8a7a5c;cursor:pointer;padding:2px 4px}
+.tsi{margin:0 0 10px;font-size:13px;color:#6f6553;line-height:1.55}
+.tsr{padding:10px 0;border-top:1px solid rgba(0,0,0,.08)}
+.tsr>b{display:block;font-size:14px;margin-bottom:6px}
+.tsc{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.tsc span{padding:3px 9px;border-radius:99px;background:rgba(160,130,70,.14);font-size:12.5px;font-weight:600}
+.tsd{margin:0;font-size:13px;line-height:1.6;color:#5e5546}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tsbox{background:#1d1b17;color:#f1ead9}:root:not([data-theme="light"]) .tsd,:root:not([data-theme="light"]) .tsi{color:#b3a789}:root:not([data-theme="light"]) .tsr{border-color:rgba(255,255,255,.1)}:root:not([data-theme="light"]) .tsc span{background:rgba(220,190,120,.16)}}
 </style>
 </head>
 <body>
@@ -672,7 +686,7 @@ html.skin-ox .pkmask .pk{border-radius:6px}
 <main>
   <template v-if="view==='home'">
     <div class="hhead"><div class="sig"><span class="nm">Goen Kon</span><button class="ltag" @click="lang = lang==='uk' ? 'us' : 'uk'" aria-label="切换英音/美音">{{ lang==='uk' ? '英' : '美' }}</button><button class="pkbtn" v-if="pack.ok" @click="pkOpen=true" aria-label="离线语音包"><svg v-if="!pack.total || (pack.done<pack.total && !pack.run)" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg><b v-else-if="pack.run">{{ Math.floor(pack.done / pack.total * 100) }}%</b><svg v-else viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><button class="pkbtn lgbtn" v-if="loginOn" @click="openLogin" :aria-label="authUser ? '账号' : '登录'"><img v-if="authUser && authUser.picture" :src="authUser.picture" alt="" referrerpolicy="no-referrer"><svg v-else viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></button><button class="pkbtn skinbtn" type="button" @click="toggleSkin" :aria-label="'切换皮肤'" :title="'切换皮肤'">{{ skin==='ox' ? '书卷' : '经典' }}</button></div>
-    <p class="mot">I can do all things.</p>
+    <p class="mot"><button class="tsbtn" type="button" @click="techOpen=true">Tech Stack · 技术栈 ›</button></p>
       <div class="hs"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input v-model="sq" type="text" placeholder="Search" autocomplete="off" autocapitalize="off" spellcheck="false" @keydown.enter="sugs.length && pickS(sugs[0].w)" @keydown.esc="sq = ''"><button v-if="sq" class="hx" @click="sq = ''" aria-label="清除">×</button>
         <div class="hsl" v-if="sugs.length"><button v-for="s in sugs" :key="s.w" @click="pickS(s.w)"><b>{{ s.w }}</b><i v-if="s.pos">{{ s.pos }}</i><span>{{ s.zh }}</span></button></div></div></div>
     <div class="grid hgrid">
@@ -683,6 +697,19 @@ html.skin-ox .pkmask .pk{border-radius:6px}
     <button class="card tile" @click="go('gram')"><div class="ico i5"><svg viewBox="0 0 48 48" width="30" height="30"><g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 8h22l8 8v24H10z"/><path d="M32 8v8h8M17 24h14M17 31h14"/></g></svg></div><h2>语法与时态</h2><p>{{ GR.length }} 个知识点</p></button>
     <button class="card tile" @click="go('tips')"><div class="ico i6"><svg viewBox="0 0 48 48" width="30" height="30"><g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M24 6a12 12 0 0 0-7 21.8V33h14v-5.2A12 12 0 0 0 24 6z"/><path d="M18 40h12M20 44h8"/></g></svg></div><h2>考试技巧</h2><p>听说读写 · 备考指南</p></button>
     </div>
+<!-- 技术栈弹窗：首页"Tech Stack"按钮打开，点背景或 × 关闭 -->
+    <div class="tsmask" v-if="techOpen" @click.self="techOpen=false"><div class="tsbox" role="dialog" aria-label="技术栈">
+        <div class="tsh"><b>Tech Stack · 技术栈</b><button type="button" @click="techOpen=false" aria-label="关闭">×</button></div>
+        <p class="tsi">这个网站用到的技术：前端 = 你看到、点到的页面；后端 = 背后存数据、管登录的服务器。</p>
+        <div class="tsr"><b>前端</b><p class="tsc"><span>Vue 3</span><span>HTML / CSS / JavaScript</span><span>单文件 index.html</span></p><p class="tsd">整个网站就是一个 index.html，Vue 3 直接从 CDN 引入、不用打包。词库、文章、页面逻辑全在这一个文件里。</p></div>
+        <div class="tsr"><b>浏览器能力</b><p class="tsc"><span>IndexedDB</span><span>Web Audio</span><span>WebCodecs</span><span>Speech Synthesis</span></p><p class="tsd">IndexedDB 是浏览器里的"小仓库"，离线语音包存在这里；Web Audio 负责快速播放 AI 语音；WebCodecs 在你本机把文章做成视频；没下载的发音用系统语音（Speech Synthesis）。</p></div>
+        <div class="tsr"><b>AI 语音</b><p class="tsc"><span>Edge TTS</span><span>Python</span><span>Cloudflare R2</span></p><p class="tsd">用微软 Edge TTS 把每个单词、例句生成 mp3，按文字算出编号命名，存到 Cloudflare R2（audio.goenkon.com）；网页下载成离线语音包。</p></div>
+        <div class="tsr"><b>后端</b><p class="tsc"><span>Node.js</span><span>Express 5</span><span>TypeScript</span><span>Drizzle ORM</span></p><p class="tsd">服务器程序，相当于"柜台"：负责 Google 登录、收藏本、"已学会"标记、首页的用户人数。网页把请求送过来，它查数据库再把结果送回去。</p></div>
+        <div class="tsr"><b>登录</b><p class="tsc"><span>Google 登录</span><span>JWT</span></p><p class="tsd">用 Google 账号登录；登录后发一张"电子通行证"（JWT）给浏览器，以后每次请求带上它，服务器就知道你是谁。</p></div>
+        <div class="tsr"><b>数据库</b><p class="tsc"><span>PostgreSQL</span><span>Neon（云端）</span></p><p class="tsd">"仓库"：存用户账号和收藏。只存你收藏了哪些词，词库本身在前端页面里。</p></div>
+        <div class="tsr"><b>部署</b><p class="tsc"><span>GitHub</span><span>Vercel</span><span>Cloudflare DNS</span></p><p class="tsd">代码放在 GitHub，一推送 Vercel 就自动上线；前端和后端都在 Vercel 上（后端是 Serverless：有人访问时才启动，所以久没人用时第一次会慢几秒）。域名 goenkon.com 由 Cloudflare 管理。</p></div>
+        <div class="tsr"><b>测试</b><p class="tsc"><span>Vitest</span><span>Supertest</span><span>PGlite</span></p><p class="tsd">后端每个接口都有自动测试：在内存里起一个临时数据库，模拟请求，检查回复对不对，改代码后一跑就知道有没有改坏。</p></div>
+    </div></div>
     <div class="pkmask" v-if="pack.ok && pkOpen" @click.self="pkOpen=false"><div class="card pk">
       <div class="pkh"><b>离线语音包</b><small>{{ pack.done }} / {{ pack.total }}</small></div>
       <p class="pkt">下载到本机后，英音发音直接从本机取，不用联网，出声更快；没下载的发音会用系统语音。约 {{ Math.round(pack.total * 12 / 1024) }} MB，建议连 Wi-Fi，下载时请保持页面打开。</p>
@@ -2282,6 +2309,7 @@ createApp({
     /* 离线语音包：把音频下载到手机浏览器里，点发音时由 sw.js 直接从手机里取 */
     const PKA = window.__AUDB || "https://audio.goenkon.com/", PKC = "ielts-audio-v1" /* 旧版：Cache API 单个大缓存 */, PKS = "ielts-audio-v2-" /* 旧版：Cache API 256 个小缓存 */;
     const pkOpen = Vue.ref(false);
+    const techOpen = Vue.ref(false);   // 首页"技术栈"弹窗开/关
     const pack = Vue.reactive({ ok: false, total: 0, done: 0, run: false, scan: false, fi: "", fail: 0, msg: "", usage: "" });
     let pkIds = [], pkStop = false; const LOC = window.__clipLoc = window.__clipLoc || new Set();
     const pkUsage = async () => { try { const e = await navigator.storage.estimate(); pack.usage = Math.round((e.usage || 0) / 1048576) + " MB" + (e.quota ? "（可用约 " + Math.round(e.quota / 1048576) + " MB）" : ""); } catch (x) {} };
@@ -2314,7 +2342,7 @@ createApp({
     const pkClear = async () => { if (!confirm("删除已下载的语音包？")) return; pkStop = true; try { await window.__idbDrop(); } catch (e) {} try { for (const k of await pkLegacy()) await caches.delete(k); } catch (e) {} LOC.clear(); try { localStorage.removeItem("ielts_pk_legacy_done"); } catch (e) {} recSave(true); pack.done = 0; pack.msg = "已删除"; pkUsage(); };
     try { const r0 = recLoad(); if (r0) r0.forEach(i => LOC.add(i)); } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 299, t: "12-18 20:25" };
+    const VER = { n: 300, t: "12-18 22:15" };
     const onl = Vue.reactive({}); const ONLK = "ielts_onl_v1"; let onlC = {}; try { onlC = JSON.parse(localStorage.getItem(ONLK) || "{}"); } catch (e) { onlC = {}; }
     const onlSave = () => { try { const ks = Object.keys(onlC); if (ks.length > 400) ks.slice(0, 100).forEach(k => delete onlC[k]); localStorage.setItem(ONLK, JSON.stringify(onlC)); } catch (e) {} };
     const onlZh = Vue.reactive({}); const ZHK = "ielts_onlzh_v1"; let zhC = {}; try { zhC = JSON.parse(localStorage.getItem(ZHK) || "{}"); } catch (e) { zhC = {}; }
@@ -2417,7 +2445,7 @@ createApp({
     let backLock = 0;
     const goBack = () => { const nowT = Date.now(); if (nowT - backLock < 180) return; backLock = nowT; const before = routeHash.value; const up = () => { replaceNext = true; back(); Vue.nextTick(() => { replaceNext = false; }); }; if (histN() > 0) { try { history.back(); setTimeout(() => { if (routeHash.value === before) up(); }, 320); return; } catch (e) {} } up(); };
     const goHome = () => { tip.value = null; const n = histN(); dstack.value = []; origin = null; gpart.value = ""; q.value = ""; lastHash = ""; view.value = "home"; window.scrollTo({ top: 0 }); if (n > 0) { pendingHome = true; try { history.go(-n); } catch (e) { pendingHome = false; } clearTimeout(homeT); homeT = setTimeout(() => { if (pendingHome) { pendingHome = false; try { history.replaceState({ n: 0, ep: EP }, "", "#/"); } catch (e) {} } }, 500); } else { try { history.replaceState({ n: 0, ep: EP }, "", "#/"); } catch (e) {} } };
-    return { userCount, netShow, skin, toggleSkin, FPS, favPage, favPages, favPageC, pagedFav, expBusy, expMsg, expStop, exportVideo, exportCat, artVideo, vidOpen, loginOn, loginOpen, authUser, loginMsg, verifyMsg, openLogin, doLogout, artLoaded, artPh, artProg, VER, onlSyn, exAll, onlMsg, co, goBack, goHome, pack, pkOpen, pkStart, pkPause, pkClear, exCh, pgs, pgOf, listAll, plistAll, llistAll, stHtml, artClick, artDbl, artDown, artMove, lpCancel, trHtml, artBlocks, sq, sugs, pickS, artPairs, TP, tcur, tprev, tnext, openT, bh, PH, GR, PCATS, pcatN, pcat, plist, FQ, RL, gpart, gfq, gcur, gall, glist, gprev, gnext, openG, tlSvg, artPhrases, ACATS, topicCat, showTr, openCat, catArts, prevArt, nextArt, bandOf, wordCount, artKeys, LK, LCATS, lcatN, lcat, llist, hideTip, keepTip, dstack, jumpTo, favs, favOn, favState, FKN, wk, kindOf, phrRow, phrKey, openPhr, favErr, favToast, loadFavs, favTab, favHide, favPeek, toggleHide, favList, favN, isFav, toggleFav, pcur, favMeaning, openFav, detailW, dt, openDetail, speakAcc, sHtml, catN, tipPos, clickSay, cat, CATS, speakWord, speakPh, tipIpa, tip, showTip, wrap, playing, NU, cur, pickSyn, pickHead, EX, exHtml, sayText, ipa, say, lang, view, artIdx, quiz, q, shown, T, list, title, articleHtml, go, openArt, back, toggleQuiz, SYN, ART };
+    return { techOpen, userCount, netShow, skin, toggleSkin, FPS, favPage, favPages, favPageC, pagedFav, expBusy, expMsg, expStop, exportVideo, exportCat, artVideo, vidOpen, loginOn, loginOpen, authUser, loginMsg, verifyMsg, openLogin, doLogout, artLoaded, artPh, artProg, VER, onlSyn, exAll, onlMsg, co, goBack, goHome, pack, pkOpen, pkStart, pkPause, pkClear, exCh, pgs, pgOf, listAll, plistAll, llistAll, stHtml, artClick, artDbl, artDown, artMove, lpCancel, trHtml, artBlocks, sq, sugs, pickS, artPairs, TP, tcur, tprev, tnext, openT, bh, PH, GR, PCATS, pcatN, pcat, plist, FQ, RL, gpart, gfq, gcur, gall, glist, gprev, gnext, openG, tlSvg, artPhrases, ACATS, topicCat, showTr, openCat, catArts, prevArt, nextArt, bandOf, wordCount, artKeys, LK, LCATS, lcatN, lcat, llist, hideTip, keepTip, dstack, jumpTo, favs, favOn, favState, FKN, wk, kindOf, phrRow, phrKey, openPhr, favErr, favToast, loadFavs, favTab, favHide, favPeek, toggleHide, favList, favN, isFav, toggleFav, pcur, favMeaning, openFav, detailW, dt, openDetail, speakAcc, sHtml, catN, tipPos, clickSay, cat, CATS, speakWord, speakPh, tipIpa, tip, showTip, wrap, playing, NU, cur, pickSyn, pickHead, EX, exHtml, sayText, ipa, say, lang, view, artIdx, quiz, q, shown, T, list, title, articleHtml, go, openArt, back, toggleQuiz, SYN, ART };
   }
 }).mount("#app");
 (function(){ const h = document.querySelector("header"); if (!h) return; const f = () => document.documentElement.style.setProperty("--hh", h.offsetHeight + "px"); f(); addEventListener("resize", f); if (window.ResizeObserver) new ResizeObserver(f).observe(h); })();
