@@ -675,6 +675,16 @@ html.skin-ox .pkmask .pk{border-radius:6px}
 .tsd{margin:0;font-size:13px;line-height:1.6;color:#5e5546}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tsbox{background:#1d1b17;color:#f1ead9}:root:not([data-theme="light"]) .tsd,:root:not([data-theme="light"]) .tsi{color:#b3a789}:root:not([data-theme="light"]) .tsr{border-color:rgba(255,255,255,.1)}:root:not([data-theme="light"]) .tsc span{background:rgba(220,190,120,.16)}}
 
+
+.irfil{display:flex;flex-direction:column;gap:12px;margin:12px 0 6px}
+.irfl small{display:block;font-size:11.5px;color:var(--sub);margin:0 0 6px 2px;letter-spacing:.04em}
+.irfil .cats{gap:10px 8px}
+.irfil .cats button{padding:7px 14px}
+.irbot{display:flex;align-items:center;justify-content:center;gap:16px;margin:18px 0 8px}
+.irbot button{border:0;border-radius:12px;padding:9px 16px;font:600 14px inherit;font-family:inherit;background:var(--line);color:var(--text);cursor:pointer}
+.irbot button:disabled{opacity:.35;cursor:default}
+.irbot span{font-size:13px;color:var(--sub)}
+html.skin-ox .irbot button{background:#ece6dc;color:#6b4a0e}
 /* ===== 不规则动词表 ===== */
 .irv{padding:14px 16px;margin-top:10px}
 .irh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
@@ -897,11 +907,15 @@ html.skin-ox .ircom{background:#f1e6c9;color:#7a5a0a}html.skin-ox .irg b.irx{col
     <template v-else-if="gpart === 'irr'">
       <div class="stick">
       <input type="search" v-model="irq" placeholder="搜索动词（原形 / 过去式 / 中文）">
-      <div class="cats"><button :class="{on: !irc}" @click="irc = false">全部动词 <em>{{ IRV.length }}</em></button><button :class="{on: irc}" @click="irc = true">只看常用 <em>{{ IRV.filter(r => r[4]).length }}</em></button></div>
-      <div class="cats"><button v-for="(lab, k) in IRP" :key="k" :class="{on: irp === k}" @click="irp = k">{{ lab }} <em>{{ irN(k) }}</em></button></div>
-      <div class="row"><span>{{ irl.length }} 个 · 点英文可以发音</span></div>
+      <!-- 两组筛选分开放、各带一个小标题，按钮之间留大一点的间距，不再挤成一团 -->
+      <div class="irfil">
+        <div class="irfl"><small>范围</small><div class="cats"><button :class="{on: !irc}" @click="irc = false">全部动词 <em>{{ IRV.length }}</em></button><button :class="{on: irc}" @click="irc = true">只看常用 <em>{{ IRV.filter(r => r[4]).length }}</em></button></div></div>
+        <div class="irfl"><small>变形规律</small><div class="cats"><button v-for="(lab, k) in IRP" :key="k" :class="{on: irp === k}" @click="irp = k">{{ lab }} <em>{{ irN(k) }}</em></button></div></div>
       </div>
-      <div class="card irv" v-for="r in irl" :key="r[0]">
+      <!-- 分页：和同义词页同一个样式，‹ 上一页 / 下拉选页码 / 下一页 › -->
+      <div class="row"><span>{{ irl.length }} 个 · 点英文可以发音</span><div class="pager" v-if="irl.length > 10"><button :disabled="pgs.irr === 0" @click="pgs.irr--" aria-label="上一页">‹</button><select :value="pgs.irr" @change="pgs.irr = +$event.target.value"><option v-for="n in irPages" :value="n - 1" :key="n">{{ n }} / {{ irPages }}</option></select><button :disabled="pgs.irr >= irPages - 1" @click="pgs.irr++" aria-label="下一页">›</button></div></div>
+      </div>
+      <div class="card irv" v-for="r in irlP" :key="r[0]">
         <div class="irh"><b class="spk" @click="speakWord(r[0])">{{ r[0] }}</b><span class="irzh">{{ r[3] }}</span><span class="ircom" v-if="r[4]">常用</span><span class="irpt">{{ r[7] }}</span></div>
         <div class="irg">
           <div><small>原形</small><b class="spk" @click="speakWord(r[0])">{{ r[0] }}</b></div>
@@ -913,6 +927,8 @@ html.skin-ox .ircom{background:#f1e6c9;color:#7a5a0a}html.skin-ox .irg b.irx{col
         <p class="irn" v-if="r[6]">{{ r[6] }}</p>
       </div>
       <p class="plan" v-if="!irl.length">没有找到</p>
+      <!-- 底部再放一个翻页：看完这一页不用滑回顶部就能翻下一页 -->
+      <div class="irbot" v-if="irl.length > 10"><button :disabled="pgs.irr === 0" @click="pgs.irr--">‹ 上一页</button><span>{{ pgs.irr + 1 }} / {{ irPages }}</span><button :disabled="pgs.irr >= irPages - 1" @click="pgs.irr++">下一页 ›</button></div>
     </template>
     <template v-else>
       <div class="stick">
@@ -1858,7 +1874,7 @@ createApp({
     const catN = {}; CATS.forEach(c => { catN[c] = c === "全部" ? SYN.length : c === "重点" ? KS.size : SYN.filter(r => (CAT[r[0]] || "通用") === c).length; });
     const cat = ref("全部");
     watch([cat, q], () => { tip.value = null; window.scrollTo({ top: 0 }); });
-    const pgs = ref({ syn: 0, phr: 0, link: 0 }); const pgOf = (r) => (view.value === "phr" ? pgs.value.phr : pgs.value.link) * 10;
+    const pgs = ref({ syn: 0, phr: 0, link: 0, irr: 0 });   /* 各列表当前第几页（从 0 开始）；irr = 不规则动词表 */ const pgOf = (r) => (view.value === "phr" ? pgs.value.phr : pgs.value.link) * 10;
     const listAll = computed(() => SYN.filter((r, ri) => (cat.value === "全部" || (cat.value === "重点" ? KS.has(ri) : (CAT[r[0]] || "通用") === cat.value)) && (!q.value || (r[0] + r[1] + r[2]).toLowerCase().includes(q.value.toLowerCase()))));
     const list = computed(() => listAll.value.slice(pgs.value.syn * 10, pgs.value.syn * 10 + 10));
     const artProg = computed(() => { const n = ACATS.map(() => 0); ART.forEach(a => { if (a[3] >= 10) n[a[5]]++; }); return { done: n.filter(x => x >= 8).length }; });
@@ -2384,7 +2400,7 @@ createApp({
     const pkClear = async () => { if (!confirm("删除已下载的语音包？")) return; pkStop = true; try { await window.__idbDrop(); } catch (e) {} try { for (const k of await pkLegacy()) await caches.delete(k); } catch (e) {} LOC.clear(); try { localStorage.removeItem("ielts_pk_legacy_done"); } catch (e) {} recSave(true); pack.done = 0; pack.msg = "已删除"; pkUsage(); };
     try { const r0 = recLoad(); if (r0) r0.forEach(i => LOC.add(i)); } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 301, t: "12-19 20:10" };
+    const VER = { n: 302, t: "12-19 20:20" };
     const onl = Vue.reactive({}); const ONLK = "ielts_onl_v1"; let onlC = {}; try { onlC = JSON.parse(localStorage.getItem(ONLK) || "{}"); } catch (e) { onlC = {}; }
     const onlSave = () => { try { const ks = Object.keys(onlC); if (ks.length > 400) ks.slice(0, 100).forEach(k => delete onlC[k]); localStorage.setItem(ONLK, JSON.stringify(onlC)); } catch (e) {} };
     const onlZh = Vue.reactive({}); const ZHK = "ielts_onlzh_v1"; let zhC = {}; try { zhC = JSON.parse(localStorage.getItem(ZHK) || "{}"); } catch (e) { zhC = {}; }
@@ -2456,6 +2472,9 @@ createApp({
       return IRV.filter(r => (!irc.value || r[4]) && (irp.value === "all" || r[7] === irp.value) && (!k || r[0].includes(k) || r[1].toLowerCase().includes(k) || r[2].toLowerCase().includes(k) || r[3].includes(k)))
         .sort((a, b) => b[4] - a[4] || a[0].localeCompare(b[0])); });
     const irN = (pt) => IRV.filter(r => (!irc.value || r[4]) && (pt === "all" || r[7] === pt)).length;   // 每个规律按钮后面的数量
+    // 分页：和同义词页一样每页 10 个；irlP = 当前页要显示的那 10 个
+    const irPages = computed(() => Math.max(1, Math.ceil(irl.value.length / 10)));
+    const irlP = computed(() => irl.value.slice(pgs.value.irr * 10, pgs.value.irr * 10 + 10));
     const irPass = (r) => "be " + r[2].split(" / ")[0];   // 被动 = be + 过去分词（取最常见的那种写法）
     const gall = computed(() => GR.filter(g => g.p === gpart.value));
     const glist = computed(() => gall.value.filter(g => gfq.value < 0 || g.f === gfq.value));
@@ -2470,7 +2489,8 @@ createApp({
     const llistAll = computed(() => LK.filter((r, ri) => (lcat.value === "全部" || (lcat.value === "重点" ? KL.has(ri) : r[0] === lcat.value)) && (!q.value || (r[2] + r[3]).toLowerCase().includes(q.value.toLowerCase()))));
     const llist = computed(() => llistAll.value.slice(pgs.value.link * 10, pgs.value.link * 10 + 10));
     watch([lcat, q], () => { if (view.value === "link") { tip.value = null; window.scrollTo({ top: 0 }); } });
-    watch([cat, q, pcat, lcat], () => { pgs.value = { syn: 0, phr: 0, link: 0 }; });
+    watch([cat, q, pcat, lcat], () => { pgs.value = { syn: 0, phr: 0, link: 0, irr: pgs.value.irr }; });
+    watch([irq, irc, irp], () => { pgs.value.irr = 0; });   // 不规则动词：换了搜索词或筛选条件，回到第 1 页
     watch(pgs, () => { tip.value = null; window.scrollTo({ top: 0 }); }, { deep: true });
     // ---- hash router: browser back/forward, deep links
     const routeHash = computed(() => { const v = view.value; if (v === "home") return ""; if (v === "cat") return "cat/" + topicCat.value; if (v === "art") return "art/" + artIdx.value; if (v === "detail") return "d/" + dstack.value.map(encodeURIComponent).join("/"); if (v === "gram") return "gram" + (gpart.value ? "/" + gpart.value : ""); if (v === "gdet") return "g/" + GR.indexOf(Vue.toRaw(gcur.value)); if (v === "tdet") return "t/" + TP.indexOf(Vue.toRaw(tcur.value)); if (v === "pdet") return "p/" + encodeURIComponent(pcur.value ? pcur.value[2] : ""); return v; });
@@ -2500,7 +2520,7 @@ createApp({
     let backLock = 0;
     const goBack = () => { const nowT = Date.now(); if (nowT - backLock < 180) return; backLock = nowT; const before = routeHash.value; const up = () => { replaceNext = true; back(); Vue.nextTick(() => { replaceNext = false; }); }; if (histN() > 0) { try { history.back(); setTimeout(() => { if (routeHash.value === before) up(); }, 320); return; } catch (e) {} } up(); };
     const goHome = () => { tip.value = null; const n = histN(); dstack.value = []; origin = null; gpart.value = ""; q.value = ""; lastHash = ""; view.value = "home"; window.scrollTo({ top: 0 }); if (n > 0) { pendingHome = true; try { history.go(-n); } catch (e) { pendingHome = false; } clearTimeout(homeT); homeT = setTimeout(() => { if (pendingHome) { pendingHome = false; try { history.replaceState({ n: 0, ep: EP }, "", "#/"); } catch (e) {} } }, 500); } else { try { history.replaceState({ n: 0, ep: EP }, "", "#/"); } catch (e) {} } };
-    return { techOpen, userCount, netShow, skin, toggleSkin, FPS, favPage, favPages, favPageC, pagedFav, expBusy, expMsg, expStop, exportVideo, exportCat, artVideo, vidOpen, loginOn, loginOpen, authUser, loginMsg, verifyMsg, openLogin, doLogout, artLoaded, artPh, artProg, VER, onlSyn, exAll, onlMsg, co, goBack, goHome, pack, pkOpen, pkStart, pkPause, pkClear, exCh, pgs, pgOf, listAll, plistAll, llistAll, stHtml, artClick, artDbl, artDown, artMove, lpCancel, trHtml, artBlocks, sq, sugs, pickS, artPairs, TP, tcur, tprev, tnext, openT, bh, PH, GR, PCATS, pcatN, pcat, plist, FQ, RL, gpart, gfq, gcur, gall, IRV, irq, irc, irp, IRP, irl, irN, irPass, glist, gprev, gnext, openG, tlSvg, artPhrases, ACATS, topicCat, showTr, openCat, catArts, prevArt, nextArt, bandOf, wordCount, artKeys, LK, LCATS, lcatN, lcat, llist, hideTip, keepTip, dstack, jumpTo, favs, favOn, favState, FKN, wk, kindOf, phrRow, phrKey, openPhr, favErr, favToast, loadFavs, favTab, favHide, favPeek, toggleHide, favList, favN, isFav, toggleFav, pcur, favMeaning, openFav, detailW, dt, openDetail, speakAcc, sHtml, catN, tipPos, clickSay, cat, CATS, speakWord, speakPh, tipIpa, tip, showTip, wrap, playing, NU, cur, pickSyn, pickHead, EX, exHtml, sayText, ipa, say, lang, view, artIdx, quiz, q, shown, T, list, title, articleHtml, go, openArt, back, toggleQuiz, SYN, ART };
+    return { techOpen, userCount, netShow, skin, toggleSkin, FPS, favPage, favPages, favPageC, pagedFav, expBusy, expMsg, expStop, exportVideo, exportCat, artVideo, vidOpen, loginOn, loginOpen, authUser, loginMsg, verifyMsg, openLogin, doLogout, artLoaded, artPh, artProg, VER, onlSyn, exAll, onlMsg, co, goBack, goHome, pack, pkOpen, pkStart, pkPause, pkClear, exCh, pgs, pgOf, listAll, plistAll, llistAll, stHtml, artClick, artDbl, artDown, artMove, lpCancel, trHtml, artBlocks, sq, sugs, pickS, artPairs, TP, tcur, tprev, tnext, openT, bh, PH, GR, PCATS, pcatN, pcat, plist, FQ, RL, gpart, gfq, gcur, gall, IRV, irq, irc, irp, IRP, irl, irlP, irPages, irN, irPass, glist, gprev, gnext, openG, tlSvg, artPhrases, ACATS, topicCat, showTr, openCat, catArts, prevArt, nextArt, bandOf, wordCount, artKeys, LK, LCATS, lcatN, lcat, llist, hideTip, keepTip, dstack, jumpTo, favs, favOn, favState, FKN, wk, kindOf, phrRow, phrKey, openPhr, favErr, favToast, loadFavs, favTab, favHide, favPeek, toggleHide, favList, favN, isFav, toggleFav, pcur, favMeaning, openFav, detailW, dt, openDetail, speakAcc, sHtml, catN, tipPos, clickSay, cat, CATS, speakWord, speakPh, tipIpa, tip, showTip, wrap, playing, NU, cur, pickSyn, pickHead, EX, exHtml, sayText, ipa, say, lang, view, artIdx, quiz, q, shown, T, list, title, articleHtml, go, openArt, back, toggleQuiz, SYN, ART };
   }
 }).mount("#app");
 (function(){ const h = document.querySelector("header"); if (!h) return; const f = () => document.documentElement.style.setProperty("--hh", h.offsetHeight + "px"); f(); addEventListener("resize", f); if (window.ResizeObserver) new ResizeObserver(f).observe(h); })();
