@@ -1017,14 +1017,18 @@
                   <i class="kimp" v-if="isImp(f.key)" title="重点">重</i>
                 </span>
               </span>
+              <!-- 释义（中文意思）：点一下藏起来，再点一下显示，只影响这一个词。
+                   @click.stop：点释义时不要顺带触发外层"打开详情"。
+                   isMeaningHidden / toggleMeaning 在 js/app.js 里。 -->
               <span
                 class="fvz"
-                :class="{hid: favHide && !favPeek[f.k + f.key]}"
-                @click="
-                  favHide &&
-                    !favPeek[f.k + f.key] &&
-                    ($event.stopPropagation(), (favPeek[f.k + f.key] = true))
-                "
+                role="button"
+                tabindex="0"
+                :class="{ hid: isMeaningHidden(f) }"
+                @click.stop="toggleMeaning(f)"
+                @keydown.enter.stop="toggleMeaning(f)"
+                :aria-label="isMeaningHidden(f) ? '显示释义' : favMeaning(f)"
+                :title="isMeaningHidden(f) ? '点击显示释义' : '点击隐藏释义'"
               >
                 {{ favMeaning(f) }}
               </span>

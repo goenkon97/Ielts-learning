@@ -3295,18 +3295,60 @@ createApp({
       favState.value = "ok";
     };
     const favTab = ref("all");
-    const favHide = ref(true),
-      favPeek = Vue.reactive({}); // favHide：是否隐藏释义；favPeek：隐藏时被单独点开看的那几条
-    watch(view, (v, o) => {
-      if (v === "fav" && o !== "detail" && o !== "pdet") {
+
+    /* ===== 收藏本：释义（中文意思）的显示和隐藏 =====
+       有两种开关，配合着用：
+       1. 右上角的眼睛 —— 总开关，一次管所有词；
+       2. 点某个词的释义 —— 单独开关，只管这一个词。
+       做法：不去记"每个词是显示还是隐藏"，只记"哪些词和总开关相反"。
+       例子：总开关是"隐藏"，你点了 happy 的释义 → happy 被记为"相反" → 只有它显示。再点一次 → 去掉记录 → 又藏起来。 */
+
+    // 总开关：true = 全部隐藏，false = 全部显示。默认隐藏，方便先自己回想
+    const favHide = ref(true);
+
+    // 和总开关相反的那些词，长这样：{ "whappy": true }。没记录的词就跟着总开关走
+    const favFlipped = Vue.reactive({});
+
+    // 每个词的编号：类型（w=单词，p=短语）+ 词本身，和列表里 :key 用的一样
+    const meaningId = (item) => item.k + item.key;
+
+    // 这个词的释义现在要不要藏起来？
+    const isMeaningHidden = (item) => {
+      const isFlipped = Boolean(favFlipped[meaningId(item)]); // 有记录 = 和总开关相反
+      return isFlipped ? !favHide.value : favHide.value;
+    };
+
+    // 点某个词的释义：有记录就删掉，没记录就记上，这样每点一次就切换一次
+    const toggleMeaning = (item) => {
+      const id = meaningId(item);
+      if (favFlipped[id]) {
+        delete favFlipped[id];
+      } else {
+        favFlipped[id] = true;
+      }
+    };
+
+    // 清空所有单独的记录，让每个词都重新听总开关的
+    const clearFlipped = () => {
+      Object.keys(favFlipped).forEach((id) => delete favFlipped[id]);
+    };
+
+    // 重新进入收藏本时，恢复成"全部隐藏"。
+    // 从单词详情（detail）或短语详情（pdet）返回的不算，保留你刚才的样子
+    watch(view, (newView, oldView) => {
+      const isFromDetail = oldView === "detail" || oldView === "pdet";
+      if (newView === "fav" && !isFromDetail) {
         favHide.value = true;
-        Object.keys(favPeek).forEach((k) => delete favPeek[k]);
+        clearFlipped();
       }
     });
+
+    // 点右上角的眼睛：切换总开关，并清空单独的记录，保证"全部显示"就真的是全部
     const toggleHide = () => {
       favHide.value = !favHide.value;
-      Object.keys(favPeek).forEach((k) => delete favPeek[k]);
+      clearFlipped();
     };
+
     const favList = computed(() => favs.value.filter((f) => favTab.value === "all" || f.k === favTab.value));
     // ===== 收藏页分页 =====
     // FPS：每页条数；favPage：用户选的页码（从 0 开始）
@@ -4418,7 +4460,7 @@ createApp({
       if (r0) r0.forEach((i) => LOC.add(i));
     } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 307, t: "12-23 14:10" };
+    const VER = { n: 308, t: "12-23 21:20" };
     const onl = Vue.reactive({});
     const ONLK = "ielts_onl_v1";
     let onlC = {};
@@ -5162,7 +5204,8 @@ createApp({
       loadFavs,
       favTab,
       favHide,
-      favPeek,
+      isMeaningHidden,
+      toggleMeaning,
       toggleHide,
       favList,
       favN,

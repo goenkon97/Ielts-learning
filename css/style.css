@@ -4198,6 +4198,8 @@ html.skin-ox .fvdone:active {
   color: var(--blue);
 }
 .fvz {
+  cursor: pointer; /* 释义可以点（切换显示/隐藏），鼠标移上去变成小手 */
+  -webkit-tap-highlight-color: transparent; /* 手机上点的时候不闪灰块 */
   color: var(--sub);
   font-size: 14px;
   overflow: hidden;
