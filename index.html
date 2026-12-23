@@ -1063,7 +1063,8 @@
     </template>
     <!-- ==================== 复习本 ==================== -->
     <!-- 收藏本里点过 Learned 的词会来到这里，做第二次复习。
-         一次看一张卡片：右滑（或点 Learned）= 真正学完，从收藏里删除；左滑（或点"还没记住"）= 放到最后，等会儿再来一遍。
+         一次看一张卡片。往左滑、往右滑都一样 = 还没记住，放到最后，接着看下一个；
+         只有点 Learned 按钮才是真正学完，从收藏里删除。
          用到的变量和函数都在 js/app.js 的"复习本"那一段里。 -->
     <template v-else-if="view==='review'">
       <!-- 顶部：分类按钮 + 眼睛（全部显示/隐藏意思），和收藏本长得一样 -->
@@ -1128,8 +1129,7 @@
           >
             <!-- 拖动时慢慢浮现的提示，告诉你松手会发生什么 -->
             <template v-if="index === 0">
-              <span class="rvstamp learned" :style="{ opacity: stampOpacity(1) }">Learned</span>
-              <span class="rvstamp again" :style="{ opacity: stampOpacity(-1) }">再来一遍</span>
+              <span class="rvstamp" :style="stampStyle()">还没记住</span>
             </template>
 
             <span class="fvtags">
@@ -1174,29 +1174,29 @@
           </div>
         </div>
 
-        <!-- 不想滑也可以点这两个按钮，效果和左滑、右滑一样 -->
+        <!-- 左边的按钮和滑动效果一样；右边的 Learned 只能点，滑动不会触发，免得手滑误删 -->
         <div class="rvacts">
-          <button class="rvbtn" type="button" @click="swipeAway(-1)">
+          <button class="rvbtn" type="button" @click="skipCard(-1)">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5" />
             </svg>
             还没记住
           </button>
-          <button class="rvbtn learned" type="button" @click="swipeAway(1)">
+          <button class="rvbtn learned" type="button" @click="learnCard">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 12.5l4.5 4.5L19 7.5" />
             </svg>
             Learned
           </button>
         </div>
-        <p class="note rvhint">左滑 = 放到最后再来一遍，右滑 = 学完了</p>
+        <p class="note rvhint">左右滑都是看下一个，记住了再点 Learned</p>
       </div>
 
       <p class="note fvempty" v-else>
         {{ reviewTab === 'all' ? '复习本是空的。在收藏本里点 Learned，词就会来到这里做第二次复习。' : '这一类没有要复习的了。' }}
       </p>
 
-      <!-- 右滑会真的删除，手滑了可以在这里找回来 -->
+      <!-- 点 Learned 会真的删除，点错了可以在这里找回来 -->
       <p class="rvundo" v-if="authUser && lastFinished">
         已学完 <b>{{ lastFinished.key }}</b>
         <button type="button" @click="undoFinish">撤销</button>

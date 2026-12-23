@@ -3554,9 +3554,9 @@ createApp({
     /* ===== 复习本 =====
        一个词的完整旅程：
 
-         收藏 → 收藏本 ──点 Learned──→ 复习本 ──右滑或点 Learned──→ 学完（删除）
+         收藏 → 收藏本 ──点 Learned──→ 复习本 ──点 Learned──→ 学完（删除）
                                         ↑   │
-                                        └───┘ 左滑或点"还没记住"：放到最后，再来一遍
+                                        └───┘ 左右滑，或点"还没记住"：放到最后，接着看下一个
 
        下面三个函数负责"和后端打交道"，写法都一样：
          ① 先改页面（用户马上看到结果，不用等网络）；
@@ -3590,7 +3590,7 @@ createApp({
     // 刚刚学完的那个词，给"撤销"按钮用；null = 没有可以撤销的
     const lastFinished = ref(null);
 
-    // 复习本 → 学完（右滑，或复习本里点 Learned）：从收藏里彻底删除
+    // 复习本 → 学完（复习本里点 Learned）：从收藏里彻底删除
     const finishReview = async (item) => {
       const key = busyKey(item);
       if (favBusy[key]) return;
@@ -3642,10 +3642,10 @@ createApp({
     /* ----- 复习本：卡片的先后顺序 ----- */
     const reviewTab = ref("all"); // 当前分类：all 全部 / w 单词 / p 短语
 
-    // 左滑过的词的编号，按滑走的先后排。只记在页面里，不存后端：离开复习本再进来就重新开始
+    // 滑过去的词（还没记住）的编号，按滑走的先后排。只记在页面里，不存后端：离开复习本再进来就重新开始
     const postponed = ref([]);
 
-    // 最终的一叠卡片：没滑过的在前面，左滑过的按顺序排在最后面。第 0 张就是最上面那张
+    // 最终的一叠卡片：没滑过的在前面，滑过的按顺序排在最后面。第 0 张就是最上面那张
     const reviewDeck = computed(() => {
       const words = reviewWords.value.filter(
         (item) => reviewTab.value === "all" || item.k === reviewTab.value,
@@ -3657,7 +3657,7 @@ createApp({
       return fresh.concat(again);
     });
 
-    // 左滑：把词放到最后（先从名单里去掉旧的位置，再加到末尾）
+    // 还没记住：把词放到最后（先从名单里去掉旧的位置，再加到末尾）
     const postpone = (item) => {
       const id = meaningId(item);
       postponed.value = postponed.value.filter((other) => other !== id).concat(id);
@@ -3670,8 +3670,12 @@ createApp({
     const SWIPE_DISTANCE = 90; // 滑过多少像素才算数；没到就弹回来
     const FLY_TIME = 240; // 卡片飞出去的动画时间，单位毫秒
 
-    // 滑动的状态。x 是卡片现在横着偏了多少像素：正数偏右，负数偏左
-    const swipe = Vue.reactive({ x: 0, isDragging: false, isFlying: false });
+    // 滑动的状态：
+    //   x          卡片现在横着偏了多少像素，正数偏右，负数偏左
+    //   isDragging 手指正拖着它
+    //   isFlying   正在播放离开的动画，这时不接受新的操作
+    //   isLearned  这次离开是因为点了 Learned（往上升起并变淡，和滑走的样子区分开）
+    const swipe = Vue.reactive({ x: 0, isDragging: false, isFlying: false, isLearned: false });
     let startX = 0; // 手指按下时的位置
     let startY = 0;
     let pointerDown = false; // 手指是不是按着
@@ -3708,9 +3712,12 @@ createApp({
       pointerDown = false;
       if (!swipe.isDragging) return; // 根本没拖动，只是点了一下
       swipe.isDragging = false;
-      if (swipe.x > SWIPE_DISTANCE) swipeAway(1);
-      else if (swipe.x < -SWIPE_DISTANCE) swipeAway(-1);
-      else swipe.x = 0;
+      // Math.abs 是"去掉正负号"：往左往右都一样，只看滑了多远
+      if (Math.abs(swipe.x) > SWIPE_DISTANCE) {
+        skipCard(swipe.x > 0 ? 1 : -1); // 往哪边滑，就往哪边飞
+      } else {
+        swipe.x = 0; // 滑得不够远，弹回来
+      }
     };
 
     // 滑动被系统打断（比如来电话、变成上下滚动）：弹回原位，什么都不做
@@ -3720,19 +3727,33 @@ createApp({
       if (!swipe.isFlying) swipe.x = 0;
     };
 
-    // 让最上面那张飞走。direction：1 = 往右（学完了），-1 = 往左（再来一遍）。下面两个按钮也用它
-    const swipeAway = (direction) => {
+    // 让最上面那张卡片离开。滑动和 Learned 按钮共用这一段，区别只在最后做什么（whenGone）
+    const removeTopCard = (whenGone) => {
       const item = reviewDeck.value[0];
-      if (!item || swipe.isFlying) return;
+      if (!item || swipe.isFlying) return; // 没有卡片，或者上一张还没飞完
       swipe.isFlying = true;
-      swipe.x = direction * (window.innerWidth + 100); // 目标放到屏幕外面，样式里的过渡动画会让它飞过去
-      // 等它飞完，再真正处理数据；不等的话卡片会瞬间消失，看不到动画
+      // 等动画播完，再真正处理数据；不等的话卡片会瞬间消失，看不到动画
       setTimeout(() => {
-        if (direction > 0) finishReview(item);
-        else postpone(item);
+        whenGone(item);
         swipe.x = 0;
         swipe.isFlying = false;
+        swipe.isLearned = false;
       }, FLY_TIME);
+    };
+
+    // 还没记住，看下一个（左右滑，或点"还没记住"）。
+    // direction 只决定往哪边飞：1 = 右，-1 = 左，结果完全一样，都是放到最后
+    const skipCard = (direction) => {
+      if (swipe.isFlying) return;
+      swipe.x = direction * (window.innerWidth + 100); // 目标在屏幕外面，样式里的过渡动画会让它飞过去
+      removeTopCard(postpone);
+    };
+
+    // 记住了（只有点 Learned 按钮才会执行）：卡片往上升起消失，然后从收藏里删除
+    const learnCard = () => {
+      if (swipe.isFlying) return;
+      swipe.isLearned = true;
+      removeTopCard(finishReview);
     };
 
     // 拖动完松手时，浏览器还会补发一次"点击"。不拦的话，滑卡片会误触发音或打开详情
@@ -3745,6 +3766,9 @@ createApp({
 
     // 每张卡片的位置。index 0 是最上面那张，跟着手指动；后面的缩小一点、往下挪一点，露出边
     const cardStyle = (index) => {
+      if (index === 0 && swipe.isLearned) {
+        return { zIndex: 3, transform: "translateY(-120px)", opacity: 0 }; // 点了 Learned：上升并变淡
+      }
       if (index === 0) {
         return {
           zIndex: 3,
@@ -3754,14 +3778,18 @@ createApp({
       return { zIndex: 3 - index, transform: `translateY(${index * 12}px) scale(${1 - index * 0.05})` };
     };
 
-    // 卡片上"Learned / 再来一遍"提示的深浅：0 = 看不见，1 = 最清楚。滑得越远越清楚
-    const stampOpacity = (direction) => Math.min(1, Math.max(0, (swipe.x * direction) / SWIPE_DISTANCE));
+    // 拖动时卡片上"还没记住"提示的深浅：0 = 看不见，1 = 最清楚。滑得越远越清楚，往哪边滑都一样
+    const stampStyle = () => ({
+      opacity: Math.min(1, Math.abs(swipe.x) / SWIPE_DISTANCE),
+      // 卡片往右走，提示就放左边；往左走，就放右边。这样它总在还看得见的那一侧，不会跟着跑出屏幕
+      left: swipe.x > 0 ? "24%" : "76%",
+    });
 
-    // 电脑上可以按键盘的 ← → 代替滑动
+    // 电脑上可以按键盘的 ← → 代替滑动，同样都是"看下一个"
     document.addEventListener("keydown", (event) => {
       if (view.value !== "review" || loginOpen.value) return; // 不在复习本，或者登录窗口开着，不管
-      if (event.key === "ArrowRight") swipeAway(1);
-      if (event.key === "ArrowLeft") swipeAway(-1);
+      if (event.key === "ArrowRight") skipCard(1);
+      if (event.key === "ArrowLeft") skipCard(-1);
     });
 
     // 重新进入复习本：从头开始。从详情页回来的不算，保留刚才的顺序
@@ -4719,7 +4747,7 @@ createApp({
       if (r0) r0.forEach((i) => LOC.add(i));
     } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 310, t: "12-23 21:50" };
+    const VER = { n: 311, t: "12-23 21:45" };
     const onl = Vue.reactive({});
     const ONLK = "ielts_onl_v1";
     let onlC = {};
@@ -5476,10 +5504,11 @@ createApp({
       swipeMove,
       swipeEnd,
       swipeCancel,
-      swipeAway,
+      skipCard,
+      learnCard,
       blockClickAfterDrag,
       cardStyle,
-      stampOpacity,
+      stampStyle,
       // ↑ 复习本用到的
       toggleMeaning,
       toggleHide,

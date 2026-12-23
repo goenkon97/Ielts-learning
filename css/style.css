@@ -4137,7 +4137,10 @@ html.skin-ox .fvloop.on {
   text-align: center;
   transform-origin: center bottom;
   /* 位置变化时用 0.24 秒平滑过去（和 js 里的 FLY_TIME 一致）：弹回、飞走、后面的卡片补上来都靠它 */
-  transition: transform 0.24s ease-out;
+  /* opacity 是点 Learned 时变淡用的 */
+  transition:
+    transform 0.24s ease-out,
+    opacity 0.24s ease-out;
 }
 /* 最上面那张才能滑 */
 .rvcard.top {
@@ -4180,26 +4183,20 @@ html.skin-ox .fvloop.on {
 .rvmean.hid span {
   visibility: hidden; /* 看不见，但位置还占着 */
 }
-/* 拖动时浮现的提示，斜着盖在卡片上角，像印章 */
+/* 拖动时浮现的"还没记住"提示，像盖了个章 */
 .rvstamp {
   position: absolute;
   top: 18px;
+  /* 左右位置由 js 里的 stampStyle 决定；这里往回退自己宽度的一半，让它以那个位置为中心 */
+  transform: translateX(-50%);
   padding: 4px 12px;
+  color: #b5542a;
+  white-space: nowrap;
   border: 2px solid currentColor;
   border-radius: 8px;
   font-size: 15px;
   font-weight: 700;
   pointer-events: none; /* 只是给人看的，不挡点击 */
-}
-.rvstamp.learned {
-  left: 18px;
-  color: #4d7c3a;
-  transform: rotate(-10deg);
-}
-.rvstamp.again {
-  right: 18px;
-  color: #b5542a;
-  transform: rotate(10deg);
 }
 /* 下面两个按钮，左右各占一半 */
 .rvacts {
