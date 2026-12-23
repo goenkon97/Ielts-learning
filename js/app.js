@@ -3317,6 +3317,100 @@ createApp({
     const favPages = computed(() => Math.max(1, Math.ceil(favList.value.length / FPS)));
     const favPageC = computed(() => Math.min(favPage.value, favPages.value - 1));
     const pagedFav = computed(() => favList.value.slice(favPageC.value * FPS, (favPageC.value + 1) * FPS));
+
+    /* ===== 收藏本：循环播放一个单词 =====
+       点单词左边的 ▶，就一直重复念这个词；再点一次停。
+       流程：念一遍 → 念完了 → 停顿一小会儿 → 再念一遍 → ……
+       什么时候会自动停：离开收藏本、翻页或切换分类让这个词看不见了、把它标成 Learned、
+       点了别的发音、切到别的 App 或标签页。 */
+
+    // 每念完一遍，停顿多久再念下一遍，单位是毫秒（800 = 0.8 秒）。想快一点就改小
+    const LOOP_GAP = 800;
+
+    // 正在循环的那个词；空字符串 "" 表示现在没有在循环。页面上的按钮靠它决定显示 ▶ 还是 ■
+    const loopWord = ref("");
+
+    // "停顿 0.8 秒后再念"这个闹钟的编号，记下来才能在中途把闹钟取消掉
+    let loopTimer = 0;
+
+    // 这是第几次开始循环。旧的一轮被停掉后，它的"念完了"通知可能还会晚一点才到，
+    // 对一下号码就知道是旧的，不理它，免得已经停了又自己响起来
+    let loopRound = 0;
+
+    // 正在念的那条语音。存在外面是为了不让浏览器把它提前清理掉（清理掉就收不到"念完了"的通知）
+    let loopUtterance = null;
+
+    // 只负责把循环的状态清空，不负责关声音
+    const resetLoop = () => {
+      loopRound++; // 号码加一，旧的一轮从此作废
+      clearTimeout(loopTimer); // 取消还没响的闹钟
+      loopWord.value = ""; // 按钮变回 ▶
+      loopUtterance = null;
+    };
+
+    // 念一遍；念完后自己安排下一遍
+    const playLoopOnce = (word, round) => {
+      const utterance = new SpeechSynthesisUtterance(T(word)); // 一张"要念什么"的单子
+      utterance.lang = "en-GB"; // 英式发音；本机有 AI 语音就念 AI 语音，没有才用系统语音
+      const voice = pick(utterance.lang); // 系统语音里挑一个最好听的英音，备用
+      if (voice) utterance.voice = voice;
+      utterance.rate = 0.92; // 语速，和平时点单词发音一样
+
+      // 念完了，浏览器会来调用这个函数
+      utterance.onend = () => {
+        if (round !== loopRound) return; // 号码对不上：这一轮早就停了，不再继续
+        loopTimer = setTimeout(() => playLoopOnce(word, round), LOOP_GAP);
+      };
+
+      // 念的时候出错了：直接停，不然会一直出错一直重试
+      utterance.onerror = () => {
+        if (round === loopRound) resetLoop();
+      };
+
+      loopUtterance = utterance;
+      speechSynthesis.speak(utterance);
+    };
+
+    // 停止循环，并且马上关掉声音
+    const stopLoop = () => {
+      if (loopWord.value) speechSynthesis.cancel(); // cancel 里会顺便调用 resetLoop，见下面
+    };
+
+    // 点按钮时执行
+    const toggleLoop = (word) => {
+      if (!window.speechSynthesis) return; // 浏览器不支持发音
+      const isPlayingThis = loopWord.value === word; // 先记下来，因为下一行会把 loopWord 清空
+      speechSynthesis.cancel(); // 先关掉正在响的声音（包括另一个正在循环的词）
+      playing.value = "";
+      if (isPlayingThis) return; // 点的就是正在循环的词：关掉就行了
+      loopWord.value = word;
+      playLoopOnce(word, loopRound);
+    };
+
+    // 全站不管点哪里发音，都会先调用 speechSynthesis.cancel() 把旧声音关掉。
+    // 所以在它前面加一步 resetLoop：只要有别的声音要响，循环就自动结束，不会两个声音打架
+    if (window.speechSynthesis) {
+      const cancelSound = speechSynthesis.cancel; // 原来的"关声音"功能
+      speechSynthesis.cancel = () => {
+        resetLoop();
+        cancelSound();
+      };
+    }
+
+    // 盯着"这个词现在还看得见吗"：人在收藏本里，而且当前这一页有这个词。
+    // 一旦看不见了（退出、翻页、切分类、标成 Learned），就停
+    watch(
+      () => view.value === "fav" && pagedFav.value.some((item) => item.key === loopWord.value),
+      (isVisible) => {
+        if (!isVisible) stopLoop();
+      },
+    );
+
+    // 切到别的 App、别的标签页，或者锁屏：也停
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") stopLoop();
+    });
+
     const FKN = { w: "单词", p: "短语" };
     const kindOf = (t) => (/\s/.test((t || "").trim()) ? "p" : "w"); // 收藏时前端自己判断：没有空格是单词，有空格是短语
     const favN = computed(() => ({
@@ -4324,7 +4418,7 @@ createApp({
       if (r0) r0.forEach((i) => LOC.add(i));
     } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 306, t: "12-22 11:10" };
+    const VER = { n: 307, t: "12-23 14:10" };
     const onl = Vue.reactive({});
     const ONLK = "ielts_onl_v1";
     let onlC = {};
@@ -4952,6 +5046,8 @@ createApp({
       favPages,
       favPageC,
       pagedFav,
+      loopWord,
+      toggleLoop,
       expBusy,
       expMsg,
       expStop,
