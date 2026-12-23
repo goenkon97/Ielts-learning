@@ -4202,6 +4202,10 @@ html.skin-ox .fvdone:active {
   -webkit-tap-highlight-color: transparent; /* 手机上点的时候不闪灰块 */
   color: var(--sub);
   font-size: 14px;
+  /* 高度固定成 22px，显示和隐藏时都一样高，这样点一下切换时，下面的行不会上下跳。
+     line-height 和高度相同，文字就正好在中间 */
+  height: 22px;
+  line-height: 22px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4256,8 +4260,7 @@ html.skin-ox .fvdone:active {
   color: transparent;
   background: var(--line);
   border-radius: 6px;
-  width: min(9em, 60%);
-  height: 1.3em;
+  width: min(9em, 60%); /* 只改宽度和颜色，不改高度，高度统一由上面的 .fvz 决定 */
   user-select: none;
   cursor: pointer;
 }

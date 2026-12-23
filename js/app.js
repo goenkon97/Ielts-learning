@@ -4460,7 +4460,7 @@ createApp({
       if (r0) r0.forEach((i) => LOC.add(i));
     } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 308, t: "12-23 21:20" };
+    const VER = { n: 309, t: "12-23 21:25" };
     const onl = Vue.reactive({});
     const ONLK = "ielts_onl_v1";
     let onlC = {};
