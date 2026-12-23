@@ -1704,23 +1704,25 @@ createApp({
               ? ACATS[topicCat.value][0]
               : view.value === "fav"
                 ? "收藏本"
-                : view.value === "pdet"
-                  ? "短语详情"
-                  : view.value === "detail"
-                    ? "单词详情"
-                    : view.value === "link"
-                      ? "连接词"
-                      : view.value === "phr"
-                        ? "短语"
-                        : view.value === "tips"
-                          ? "考试技巧"
-                          : view.value === "tdet" && tcur.value
-                            ? tcur.value.t
-                            : view.value === "gram"
-                              ? "语法与时态"
-                              : view.value === "gdet" && gcur.value
-                                ? gcur.value.t
-                                : ART[artIdx.value][0],
+                : view.value === "review"
+                  ? "复习本"
+                  : view.value === "pdet"
+                    ? "短语详情"
+                    : view.value === "detail"
+                      ? "单词详情"
+                      : view.value === "link"
+                        ? "连接词"
+                        : view.value === "phr"
+                          ? "短语"
+                          : view.value === "tips"
+                            ? "考试技巧"
+                            : view.value === "tdet" && tcur.value
+                              ? tcur.value.t
+                              : view.value === "gram"
+                                ? "语法与时态"
+                                : view.value === "gdet" && gcur.value
+                                  ? gcur.value.t
+                                  : ART[artIdx.value][0],
     );
     /* ===== 文章拆句（全站统一用这两个函数）=====
        以前直接用正则"遇到 . ! ? 就断句"，句子中间带引号的问句会被切成两半：
@@ -2541,11 +2543,15 @@ createApp({
         .replace(/\+\+(.+?)\+\+/g, '<mark class="pm">$1</mark>')
         .replace(/¶/g, "<br><br>"),
     );
-    let favFrom = null; // 点"收藏本"之前人在哪个页面、滚到了哪里；从收藏本返回时用它回到原处
+    // 进"收藏本 / 复习本"之前，人在哪个页面、滚到了哪里；返回时用它回到原处
+    let favFrom = null;
+    // 这个页面是不是两个本子之一
+    const isBook = (name) => name === "fav" || name === "review";
     const go = (v) => {
-      if (v === "fav") favFrom = { view: view.value, y: window.scrollY };
+      // 从别的页面进本子才记；在两个本子之间来回切换时不记，不然点返回会在两个本子之间打转
+      if (isBook(v) && !isBook(view.value)) favFrom = { view: view.value, y: window.scrollY };
       view.value = v;
-      if (v !== "fav") q.value = "";
+      if (!isBook(v)) q.value = "";
       if (v === "gram") {
         gpart.value = "";
         gfq.value = -1;
@@ -3235,7 +3241,9 @@ createApp({
     const artPh = computed(() => artAuto.value.phr);
     // ===== 收藏本（演示数据：先看界面，之后换成后端的真实收藏）=====
     // k: "w" 单词 / "p" 短语；key: 单词本身或短语原文。数组前面的是最新收藏的
-    const favs = ref([]); // 每条：{ k: "w"/"p", key: 单词或短语原文, id: 后端给这条收藏的编号 }
+    // 每条：{ k: "w"/"p", key: 单词或短语原文, id: 后端给这条收藏的编号, status: 在哪个本子里 }
+    //   status 是 "unknown" → 在收藏本；是 "review" → 在复习本。两个本子共用这一份数据，和后端的表一样
+    const favs = ref([]);
     const favOn = !!API_BASE; // 没有后端地址（比如线上后端还没部署）时，整个收藏功能不显示
     const favState = ref("idle"),
       favErr = ref(""),
@@ -3291,12 +3299,17 @@ createApp({
       favs.value = rows
         .filter((x) => x.kind === "w" || x.kind === "p")
         .reverse()
-        .map((x) => ({ k: kindOf(x.word), key: x.word, id: x.id }));
+        .map((x) => ({
+          k: kindOf(x.word),
+          key: x.word,
+          id: x.id,
+          status: x.status === "review" ? "review" : "unknown", // 除了 review，其他一律当作在收藏本
+        }));
       favState.value = "ok";
     };
     const favTab = ref("all");
 
-    /* ===== 收藏本：释义（中文意思）的显示和隐藏 =====
+    /* ===== 收藏本和复习本：释义（中文意思）的显示和隐藏 =====
        有两种开关，配合着用：
        1. 右上角的眼睛 —— 总开关，一次管所有词；
        2. 点某个词的释义 —— 单独开关，只管这一个词。
@@ -3333,11 +3346,11 @@ createApp({
       Object.keys(favFlipped).forEach((id) => delete favFlipped[id]);
     };
 
-    // 重新进入收藏本时，恢复成"全部隐藏"。
+    // 重新进入收藏本或复习本时，恢复成"全部隐藏"。
     // 从单词详情（detail）或短语详情（pdet）返回的不算，保留你刚才的样子
     watch(view, (newView, oldView) => {
       const isFromDetail = oldView === "detail" || oldView === "pdet";
-      if (newView === "fav" && !isFromDetail) {
+      if (isBook(newView) && !isFromDetail) {
         favHide.value = true;
         clearFlipped();
       }
@@ -3349,7 +3362,14 @@ createApp({
       clearFlipped();
     };
 
-    const favList = computed(() => favs.value.filter((f) => favTab.value === "all" || f.k === favTab.value));
+    // 把一份总数据分成两个本子
+    const bookWords = computed(() => favs.value.filter((item) => item.status !== "review")); // 收藏本
+    const reviewWords = computed(() => favs.value.filter((item) => item.status === "review")); // 复习本
+
+    // 收藏本里，当前分类（全部/单词/短语）要显示的词
+    const favList = computed(() =>
+      bookWords.value.filter((item) => favTab.value === "all" || item.k === favTab.value),
+    );
     // ===== 收藏页分页 =====
     // FPS：每页条数；favPage：用户选的页码（从 0 开始）
     // favPages：总页数；favPageC：把页码"夹"在有效范围内——取消收藏后总页数可能变少，
@@ -3360,7 +3380,7 @@ createApp({
     const favPageC = computed(() => Math.min(favPage.value, favPages.value - 1));
     const pagedFav = computed(() => favList.value.slice(favPageC.value * FPS, (favPageC.value + 1) * FPS));
 
-    /* ===== 收藏本：循环播放一个单词 =====
+    /* ===== 收藏本和复习本：循环播放一个单词 =====
        点单词左边的 ▶，就一直重复念这个词；再点一次停。
        流程：念一遍 → 念完了 → 停顿一小会儿 → 再念一遍 → ……
        什么时候会自动停：离开收藏本、翻页或切换分类让这个词看不见了、把它标成 Learned、
@@ -3439,10 +3459,18 @@ createApp({
       };
     }
 
-    // 盯着"这个词现在还看得见吗"：人在收藏本里，而且当前这一页有这个词。
-    // 一旦看不见了（退出、翻页、切分类、标成 Learned），就停
+    // 盯着"这个词现在还看得见吗"：
+    //   在收藏本里 = 当前这一页有这个词；在复习本里 = 它就是最上面那张卡片。
+    // 一旦看不见了（退出、翻页、切分类、滑走、标成 Learned），就停
     watch(
-      () => view.value === "fav" && pagedFav.value.some((item) => item.key === loopWord.value),
+      () => {
+        if (view.value === "fav") return pagedFav.value.some((item) => item.key === loopWord.value);
+        if (view.value === "review") {
+          const topCard = reviewDeck.value[0];
+          return Boolean(topCard) && topCard.key === loopWord.value;
+        }
+        return false;
+      },
       (isVisible) => {
         if (!isVisible) stopLoop();
       },
@@ -3455,11 +3483,14 @@ createApp({
 
     const FKN = { w: "单词", p: "短语" };
     const kindOf = (t) => (/\s/.test((t || "").trim()) ? "p" : "w"); // 收藏时前端自己判断：没有空格是单词，有空格是短语
-    const favN = computed(() => ({
-      all: favs.value.length,
-      w: favs.value.filter((f) => f.k === "w").length,
-      p: favs.value.filter((f) => f.k === "p").length,
-    }));
+    // 数一数一个本子里：全部几个、单词几个、短语几个（分类按钮上的小数字）
+    const countKinds = (words) => ({
+      all: words.length,
+      w: words.filter((item) => item.k === "w").length,
+      p: words.filter((item) => item.k === "p").length,
+    });
+    const favN = computed(() => countKinds(bookWords.value)); // 收藏本的数字
+    const reviewCount = computed(() => countKinds(reviewWords.value)); // 复习本的数字
     const isFav = (k, key) => {
       k = kindOf(key);
       return favs.value.some((f) => f.k === k && f.key === key);
@@ -3497,7 +3528,7 @@ createApp({
             toast("取消收藏失败，请重试");
           } else toast("已取消收藏"); // 成功也弹提示
         } else {
-          favs.value = [{ k, key, id: null }].concat(favs.value);
+          favs.value = [{ k, key, id: null, status: "unknown" }].concat(favs.value); // 新收藏的先进收藏本
           const tmp = favs.value[0]; // 取数组里的那一份（Vue 包装过的），后面才能和数组里的对得上
           const r = await authFetch("/favorites", {
             method: "POST",
@@ -3507,6 +3538,8 @@ createApp({
           if (r && r.ok) {
             const d = await r.json();
             tmp.id = d.id;
+            // 这个词如果在别的设备上早就进了复习本，后端会把原来那条返回，这里以后端的状态为准
+            tmp.status = d.status === "review" ? "review" : "unknown";
             toast("收藏成功");
           } else {
             favs.value = favs.value.filter((f) => f !== tmp);
@@ -3517,6 +3550,232 @@ createApp({
         delete favBusy[bk];
       }
     };
+
+    /* ===== 复习本 =====
+       一个词的完整旅程：
+
+         收藏 → 收藏本 ──点 Learned──→ 复习本 ──右滑或点 Learned──→ 学完（删除）
+                                        ↑   │
+                                        └───┘ 左滑或点"还没记住"：放到最后，再来一遍
+
+       下面三个函数负责"和后端打交道"，写法都一样：
+         ① 先改页面（用户马上看到结果，不用等网络）；
+         ② 再告诉后端；
+         ③ 后端失败了，就把页面改回去，并弹出提示。 */
+
+    // 一个词正在和后端通信时的记号，防止连点两下发出两次请求。和 toggleFav 共用 favBusy
+    const busyKey = (item) => item.k + "|" + item.key;
+
+    // 收藏本 → 复习本（收藏本里点 Learned）
+    const moveToReview = async (item) => {
+      const key = busyKey(item);
+      if (favBusy[key]) return; // 上一次还没办完，不重复办
+      favBusy[key] = true;
+      item.status = "review"; // ① 状态一改，它就自动从收藏本消失、出现在复习本
+      try {
+        // ② 请求后端的新接口：POST /favorites/编号/review
+        const response = await authFetch("/favorites/" + item.id + "/review", { method: "POST" });
+        if (!authUser.value) return; // 等待期间登录过期了：authFetch 已经清空数据并提示，这里不用再管
+        if (response && response.ok) {
+          toast("已移到复习本");
+        } else {
+          item.status = "unknown"; // ③ 失败，放回收藏本
+          toast("移到复习本失败，请重试");
+        }
+      } finally {
+        delete favBusy[key]; // 不管成功还是失败，都把记号去掉
+      }
+    };
+
+    // 刚刚学完的那个词，给"撤销"按钮用；null = 没有可以撤销的
+    const lastFinished = ref(null);
+
+    // 复习本 → 学完（右滑，或复习本里点 Learned）：从收藏里彻底删除
+    const finishReview = async (item) => {
+      const key = busyKey(item);
+      if (favBusy[key]) return;
+      favBusy[key] = true;
+      favs.value = favs.value.filter((other) => other !== item); // ① 先从页面上拿掉
+      lastFinished.value = null;
+      try {
+        const response = await authFetch("/favorites/" + item.id, { method: "DELETE" }); // ② 让后端删掉
+        if (!authUser.value) return;
+        if (response && response.ok) {
+          lastFinished.value = { k: item.k, key: item.key }; // 记下来，下面会出现"撤销"
+        } else {
+          favs.value = [item].concat(favs.value); // ③ 失败，放回去
+          toast("操作失败，请重试");
+        }
+      } finally {
+        delete favBusy[key];
+      }
+    };
+
+    // 撤销：把刚学完的词重新存回复习本
+    const undoFinish = async () => {
+      const word = lastFinished.value;
+      if (!word || favBusy[busyKey(word)]) return;
+      const key = busyKey(word);
+      favBusy[key] = true;
+      try {
+        // 原来那行已经删了，所以是新增一条，状态直接写成 review。编号会是新的
+        const response = await authFetch("/favorites", {
+          method: "POST",
+          body: JSON.stringify({ kind: word.k, word: word.key, status: "review" }),
+        });
+        if (!authUser.value) return;
+        if (response && response.ok) {
+          const saved = await response.json();
+          // 等待期间如果又从别处收藏了同一个词，就不要放两份
+          const others = favs.value.filter((item) => item.key !== word.key);
+          favs.value = [{ k: word.k, key: word.key, id: saved.id, status: saved.status }].concat(others);
+          postponed.value = postponed.value.filter((id) => id !== meaningId(word)); // 让它回到最上面
+          lastFinished.value = null;
+        } else {
+          toast("撤销失败，请重试");
+        }
+      } finally {
+        delete favBusy[key];
+      }
+    };
+
+    /* ----- 复习本：卡片的先后顺序 ----- */
+    const reviewTab = ref("all"); // 当前分类：all 全部 / w 单词 / p 短语
+
+    // 左滑过的词的编号，按滑走的先后排。只记在页面里，不存后端：离开复习本再进来就重新开始
+    const postponed = ref([]);
+
+    // 最终的一叠卡片：没滑过的在前面，左滑过的按顺序排在最后面。第 0 张就是最上面那张
+    const reviewDeck = computed(() => {
+      const words = reviewWords.value.filter(
+        (item) => reviewTab.value === "all" || item.k === reviewTab.value,
+      );
+      const fresh = words.filter((item) => !postponed.value.includes(meaningId(item)));
+      const again = words
+        .filter((item) => postponed.value.includes(meaningId(item)))
+        .sort((a, b) => postponed.value.indexOf(meaningId(a)) - postponed.value.indexOf(meaningId(b)));
+      return fresh.concat(again);
+    });
+
+    // 左滑：把词放到最后（先从名单里去掉旧的位置，再加到末尾）
+    const postpone = (item) => {
+      const id = meaningId(item);
+      postponed.value = postponed.value.filter((other) => other !== id).concat(id);
+      delete favFlipped[id]; // 意思也恢复成跟着总开关走，下一遍轮到它时重新藏起来
+    };
+
+    /* ----- 复习本：左右滑动 -----
+       手指按下 → 移动 → 松开，浏览器分别通知我们三次（pointerdown / pointermove / pointerup）。
+       鼠标拖动也是同样的三个通知，所以电脑上也能滑。 */
+    const SWIPE_DISTANCE = 90; // 滑过多少像素才算数；没到就弹回来
+    const FLY_TIME = 240; // 卡片飞出去的动画时间，单位毫秒
+
+    // 滑动的状态。x 是卡片现在横着偏了多少像素：正数偏右，负数偏左
+    const swipe = Vue.reactive({ x: 0, isDragging: false, isFlying: false });
+    let startX = 0; // 手指按下时的位置
+    let startY = 0;
+    let pointerDown = false; // 手指是不是按着
+    let justDragged = false; // 刚才是不是拖动过（用来分清"拖动"和"点击"）
+
+    // 手指按下：记住起点
+    const swipeStart = (event) => {
+      if (swipe.isFlying || event.button > 0) return; // 上一张还在飞，或者按的是鼠标右键，不理
+      pointerDown = true;
+      justDragged = false;
+      startX = event.clientX;
+      startY = event.clientY;
+    };
+
+    // 手指移动：卡片跟着手指走
+    const swipeMove = (event) => {
+      if (!pointerDown) return;
+      const moveX = event.clientX - startX;
+      const moveY = event.clientY - startY;
+      if (!swipe.isDragging) {
+        // 刚开始动：横着动超过 8 像素、而且横的比竖的多，才算在滑卡片。这样上下滚页面、普通点击都不受影响
+        if (Math.abs(moveX) < 8 || Math.abs(moveX) < Math.abs(moveY)) return;
+        swipe.isDragging = true;
+        justDragged = true;
+        // 让这张卡片一直收到通知，手指滑到卡片外面也不会断
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
+      swipe.x = moveX;
+    };
+
+    // 手指松开：滑得够远就飞走，不够就弹回原位
+    const swipeEnd = () => {
+      if (!pointerDown) return;
+      pointerDown = false;
+      if (!swipe.isDragging) return; // 根本没拖动，只是点了一下
+      swipe.isDragging = false;
+      if (swipe.x > SWIPE_DISTANCE) swipeAway(1);
+      else if (swipe.x < -SWIPE_DISTANCE) swipeAway(-1);
+      else swipe.x = 0;
+    };
+
+    // 滑动被系统打断（比如来电话、变成上下滚动）：弹回原位，什么都不做
+    const swipeCancel = () => {
+      pointerDown = false;
+      swipe.isDragging = false;
+      if (!swipe.isFlying) swipe.x = 0;
+    };
+
+    // 让最上面那张飞走。direction：1 = 往右（学完了），-1 = 往左（再来一遍）。下面两个按钮也用它
+    const swipeAway = (direction) => {
+      const item = reviewDeck.value[0];
+      if (!item || swipe.isFlying) return;
+      swipe.isFlying = true;
+      swipe.x = direction * (window.innerWidth + 100); // 目标放到屏幕外面，样式里的过渡动画会让它飞过去
+      // 等它飞完，再真正处理数据；不等的话卡片会瞬间消失，看不到动画
+      setTimeout(() => {
+        if (direction > 0) finishReview(item);
+        else postpone(item);
+        swipe.x = 0;
+        swipe.isFlying = false;
+      }, FLY_TIME);
+    };
+
+    // 拖动完松手时，浏览器还会补发一次"点击"。不拦的话，滑卡片会误触发音或打开详情
+    const blockClickAfterDrag = (event) => {
+      if (!justDragged) return;
+      justDragged = false;
+      event.stopPropagation();
+      event.preventDefault();
+    };
+
+    // 每张卡片的位置。index 0 是最上面那张，跟着手指动；后面的缩小一点、往下挪一点，露出边
+    const cardStyle = (index) => {
+      if (index === 0) {
+        return {
+          zIndex: 3,
+          transform: `translateX(${swipe.x}px) rotate(${swipe.x / 24}deg)`, // 偏得越远，歪得越多
+        };
+      }
+      return { zIndex: 3 - index, transform: `translateY(${index * 12}px) scale(${1 - index * 0.05})` };
+    };
+
+    // 卡片上"Learned / 再来一遍"提示的深浅：0 = 看不见，1 = 最清楚。滑得越远越清楚
+    const stampOpacity = (direction) => Math.min(1, Math.max(0, (swipe.x * direction) / SWIPE_DISTANCE));
+
+    // 电脑上可以按键盘的 ← → 代替滑动
+    document.addEventListener("keydown", (event) => {
+      if (view.value !== "review" || loginOpen.value) return; // 不在复习本，或者登录窗口开着，不管
+      if (event.key === "ArrowRight") swipeAway(1);
+      if (event.key === "ArrowLeft") swipeAway(-1);
+    });
+
+    // 重新进入复习本：从头开始。从详情页回来的不算，保留刚才的顺序
+    watch(view, (newView, oldView) => {
+      const isFromDetail = oldView === "detail" || oldView === "pdet";
+      if (newView === "review" && !isFromDetail) {
+        postponed.value = [];
+        lastFinished.value = null;
+      }
+    });
+    // 退出登录后，不能再撤销上一个账号的操作
+    watch(authUser, (user) => {
+      if (!user) lastFinished.value = null;
+    });
     const pcur = ref(null); // 当前短语详情的那一行数据（短语库或连接词库里的一行）
     // 按文字找短语：先在短语库、连接词库里找（有完整的释义、用法、例句）；找不到就用"全部短语表"里的中文意思凑一个简单版
     let PHL = null;
@@ -3604,7 +3863,7 @@ createApp({
         gpart.value = "";
         return;
       }
-      if (view.value === "fav") {
+      if (isBook(view.value)) {
         const o = favFrom || { view: "home", y: 0 };
         view.value = o.view;
         setTimeout(() => window.scrollTo({ top: o.y }), 30);
@@ -4460,7 +4719,7 @@ createApp({
       if (r0) r0.forEach((i) => LOC.add(i));
     } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 309, t: "12-23 21:25" };
+    const VER = { n: 310, t: "12-23 21:50" };
     const onl = Vue.reactive({});
     const ONLK = "ielts_onl_v1";
     let onlC = {};
@@ -4915,7 +5174,7 @@ createApp({
       const a = parts[0] || "home";
       tip.value = null;
       if (a !== "d") dstack.value = [];
-      if (["syn", "topics", "link", "phr", "tips", "fav"].includes(a)) view.value = a;
+      if (["syn", "topics", "link", "phr", "tips", "fav", "review"].includes(a)) view.value = a;
       else if (a === "cat" && ACATS[+parts[1]]) {
         topicCat.value = +parts[1];
         view.value = "cat";
@@ -5205,6 +5464,23 @@ createApp({
       favTab,
       favHide,
       isMeaningHidden,
+      // ↓ 复习本用到的
+      moveToReview,
+      reviewTab,
+      reviewCount,
+      reviewDeck,
+      lastFinished,
+      undoFinish,
+      swipe,
+      swipeStart,
+      swipeMove,
+      swipeEnd,
+      swipeCancel,
+      swipeAway,
+      blockClickAfterDrag,
+      cardStyle,
+      stampOpacity,
+      // ↑ 复习本用到的
       toggleMeaning,
       toggleHide,
       favList,

@@ -3910,7 +3910,8 @@ main .stick > input[type="search"],
 }
 /*end grain-more*/
 
-#favbtn {
+#favbtn,
+#revbtn {
   border: 0;
   background: none;
   color: var(--text);
@@ -3921,7 +3922,8 @@ main .stick > input[type="search"],
   align-items: center;
   justify-content: center;
 }
-#favbtn:hover {
+#favbtn:hover,
+#revbtn:hover {
   background: var(--line);
 }
 .favstar {
@@ -4101,6 +4103,175 @@ html.skin-ox .fvloop.on {
   background: var(--ox-navy);
   border-color: var(--ox-navy);
   color: var(--ox-gold);
+}
+/* 首页顶栏右边多了复习本图标，手机上地方不够：把版本号后面的更新时间收起来，留出位置显示用户人数 */
+@media (max-width: 480px) {
+  .vertime {
+    display: none;
+  }
+}
+/* ==================== 复习本 ==================== */
+.rv {
+  overflow-x: clip; /* 卡片飞出去时会超出屏幕，剪掉，免得页面能左右晃 */
+  /* 左右各往外扩 20px（和页面边距一样），这样卡片的阴影和飞出去的过程不会在边距处被切断 */
+  margin: 0 -20px;
+  padding: 18px 20px 0;
+}
+/* 卡片堆：display: grid，再让所有卡片都放进同一个格子，它们就会叠在一起，而且一样高 */
+.rvstack {
+  display: grid;
+  padding-bottom: 44px; /* 给后面两张露出来的边留位置 */
+}
+.rvcard {
+  grid-area: 1 / 1; /* 都放在第 1 行第 1 列 = 叠在一起 */
+  position: relative;
+  min-width: 0;
+  min-height: 340px;
+  margin: 0;
+  padding: 34px 22px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  transform-origin: center bottom;
+  /* 位置变化时用 0.24 秒平滑过去（和 js 里的 FLY_TIME 一致）：弹回、飞走、后面的卡片补上来都靠它 */
+  transition: transform 0.24s ease-out;
+}
+/* 最上面那张才能滑 */
+.rvcard.top {
+  cursor: grab;
+  touch-action: pan-y; /* 告诉手机：上下滑归页面滚动，左右滑归我们处理 */
+  user-select: none; /* 拖动时不要选中文字 */
+  -webkit-user-select: none;
+}
+/* 正在拖：去掉过渡动画，不然卡片会慢半拍，跟不上手指 */
+.rvcard.dragging {
+  cursor: grabbing;
+  transition: none;
+}
+.rvword {
+  max-width: 100%;
+  font-size: 32px;
+  line-height: 1.25;
+  overflow-wrap: anywhere; /* 太长就换行 */
+  cursor: pointer;
+}
+.rvipa {
+  margin-top: -8px;
+  color: var(--sub);
+  font-size: 16px;
+}
+/* 意思：藏起来时文字还在原位，只是变透明、盖上色块，所以高度不变，切换时别的东西不会跳 */
+.rvmean {
+  max-width: 100%;
+  min-width: 9em;
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 17px;
+  line-height: 1.5;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.rvmean.hid {
+  background: var(--line);
+}
+.rvmean.hid span {
+  visibility: hidden; /* 看不见，但位置还占着 */
+}
+/* 拖动时浮现的提示，斜着盖在卡片上角，像印章 */
+.rvstamp {
+  position: absolute;
+  top: 18px;
+  padding: 4px 12px;
+  border: 2px solid currentColor;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  pointer-events: none; /* 只是给人看的，不挡点击 */
+}
+.rvstamp.learned {
+  left: 18px;
+  color: #4d7c3a;
+  transform: rotate(-10deg);
+}
+.rvstamp.again {
+  right: 18px;
+  color: #b5542a;
+  transform: rotate(10deg);
+}
+/* 下面两个按钮，左右各占一半 */
+.rvacts {
+  display: flex;
+  gap: 12px;
+}
+.rvbtn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+  border: 1px solid var(--blue);
+  border-radius: 14px;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.rvbtn.learned {
+  background: var(--blue);
+  color: var(--card);
+}
+.rvbtn:active {
+  opacity: 0.7;
+}
+.rvhint {
+  margin: 14px 0 0;
+  text-align: center;
+}
+/* 撤销 */
+.rvundo {
+  margin: 14px 0 0;
+  text-align: center;
+  color: var(--sub);
+  font-size: 14px;
+}
+.rvundo button {
+  margin-left: 6px;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* 书卷皮肤：藏青 + 金。提示也做成藏青底金字，盖在卡片上更清楚 */
+html.skin-ox .rvstamp {
+  border-color: var(--ox-gold);
+  background: var(--ox-navy);
+  color: var(--ox-gold);
+}
+html.skin-ox .rvbtn {
+  border-color: var(--ox-gold-d);
+  color: var(--ox-navy);
+}
+html.skin-ox .rvbtn.learned {
+  background: var(--ox-navy);
+  border-color: var(--ox-navy);
+  color: var(--ox-gold);
+}
+/* 系统里设置了"减少动态效果"的人：卡片不做动画 */
+@media (prefers-reduced-motion: reduce) {
+  .rvcard {
+    transition: none;
+  }
 }
 /* Learned 按钮：细线描边的胶囊，平时低调，悬停/按下变实心，不抢列表的视线 */
 .fvdone {
@@ -4439,7 +4610,8 @@ html.skin-ox #homebtn {
 html.skin-ox #homebtn:hover {
   background: rgba(201, 162, 74, 0.15);
 } /* 顶栏右侧的按钮（收藏本、回首页）统一金色 */
-html.skin-ox #favbtn {
+html.skin-ox #favbtn,
+html.skin-ox #revbtn {
   color: var(--ox-gold);
   border: 1px solid var(--ox-gold);
   border-radius: 50%;
@@ -4447,7 +4619,8 @@ html.skin-ox #favbtn {
   height: 36px;
   padding: 0;
 }
-html.skin-ox #favbtn:hover {
+html.skin-ox #favbtn:hover,
+html.skin-ox #revbtn:hover {
   background: rgba(201, 162, 74, 0.15);
 }
 html.skin-ox .stick {

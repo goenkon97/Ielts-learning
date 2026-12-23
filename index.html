@@ -113,7 +113,7 @@
   <header>
     <button id="back" :style="{visibility: view==='home' ? 'hidden' : 'visible'}" @click="goBack">‹ 返回</button>
     <b>
-      {{ title }}<small class="ver" v-if="view==='home'">v{{ VER.n }} · {{ VER.t }}<template v-if="userCount!==null"> · {{ userCount }} {{ userCount===1 ? 'user' : 'users' }}</template>
+      {{ title }}<small class="ver" v-if="view==='home'">v{{ VER.n }}<span class="vertime"> · {{ VER.t }}</span><template v-if="userCount!==null"> · {{ userCount }} {{ userCount===1 ? 'user' : 'users' }}</template>
       </small>
     </b>
     <div class="hr">
@@ -128,6 +128,21 @@
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-13c-4 0-6.5.5-8 2z" />
           <path d="M12 6.5v13" />
+        </svg>
+      </button>
+      <!-- 复习本入口：放在收藏本图标旁边。图标是两张叠在一起的卡片，上面那张打了勾 -->
+      <button
+        id="revbtn"
+        type="button"
+        v-if="favOn && view !== 'review'"
+        @click="go('review')"
+        aria-label="复习本"
+        title="复习本"
+      >
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="8" y="3.5" width="12.5" height="14" rx="2.5" />
+          <path d="M4 7.5V18a2.5 2.5 0 0 0 2.5 2.5H16" />
+          <path d="M11.5 10.5l2 2 3.5-4" />
         </svg>
       </button>
       <button
@@ -328,7 +343,7 @@
               <span>TypeScript</span>
               <span>Drizzle ORM</span>
             </p>
-            <p class="tsd">服务器程序，相当于"柜台"：负责 Google 登录、收藏本、"已学会"标记、首页的用户人数。网页把请求送过来，它查数据库再把结果送回去。</p>
+            <p class="tsd">服务器程序，相当于"柜台"：负责 Google 登录、收藏本、复习本、首页的用户人数。网页把请求送过来，它查数据库再把结果送回去。</p>
           </div>
           <div class="tsr">
             <b>登录</b>
@@ -1033,9 +1048,10 @@
                 {{ favMeaning(f) }}
               </span>
             </span>
-            <!-- Learned：已学会 = 取消收藏。放在右侧箭头 › 的左边、整行垂直居中；点它不应该打开详情，所以 @click.stop。
-             toggleFav 会先从 favs 里去掉这条（列表是响应式的，当前页立刻刷新，页码自动夹回有效范围），再发 DELETE，失败会放回去 -->
-            <button class="fvdone" type="button" @click.stop="toggleFav(f.k, f.key)">
+            <!-- Learned：第一遍学会了 = 移到复习本，等着第二次复习。
+                 @click.stop：点它不应该顺带打开详情。
+                 moveToReview 会先让这一行从收藏本消失，再告诉后端；后端失败了会自动放回来。 -->
+            <button class="fvdone" type="button" @click.stop="moveToReview(f)" title="学会了，移到复习本">
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M5 12.5l4.5 4.5L19 7.5" />
               </svg>Learned</button>
@@ -1044,6 +1060,147 @@
         </div>
       </div>
       <p class="note fvempty" v-else>这里还没有收藏。打开单词或短语的详情页，点右上角的书签就能收藏。</p>
+    </template>
+    <!-- ==================== 复习本 ==================== -->
+    <!-- 收藏本里点过 Learned 的词会来到这里，做第二次复习。
+         一次看一张卡片：右滑（或点 Learned）= 真正学完，从收藏里删除；左滑（或点"还没记住"）= 放到最后，等会儿再来一遍。
+         用到的变量和函数都在 js/app.js 的"复习本"那一段里。 -->
+    <template v-else-if="view==='review'">
+      <!-- 顶部：分类按钮 + 眼睛（全部显示/隐藏意思），和收藏本长得一样 -->
+      <div class="stick fvstick" v-if="authUser">
+        <div class="fvbar">
+          <div class="seg fvseg">
+            <button
+              v-for="tab in [['all','全部'],['w','单词'],['p','短语']]"
+              :key="tab[0]"
+              :class="{on: reviewTab === tab[0]}"
+              @click="reviewTab = tab[0]"
+            >
+              {{ tab[1] }} <em>{{ reviewCount[tab[0]] }}</em>
+            </button>
+          </div>
+          <button
+            class="fveye"
+            type="button"
+            :class="{on: favHide}"
+            @click="toggleHide"
+            :aria-label="favHide ? '显示释义' : '隐藏释义'"
+            :title="favHide ? '显示释义' : '隐藏释义，先在脑子里回想'"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <!-- 眼睛 -->
+              <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" />
+              <circle cx="12" cy="12" r="3" />
+              <!-- 隐藏时多画一条斜线，变成"闭眼" -->
+              <path v-if="favHide" d="M3 3l18 18" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 没登录、加载中、加载失败：和收藏本一样的三种提示 -->
+      <div class="fvgate" v-if="!authUser">
+        <p>登录后才能使用复习本。在收藏本里点 Learned 的词会来到这里。</p>
+        <button class="dbtn" type="button" @click="openLogin">登录</button>
+      </div>
+      <p class="note fvempty" v-else-if="favState === 'loading'">正在加载复习本…</p>
+      <div class="fvgate" v-else-if="favState === 'err'">
+        <p>{{ favErr }}</p>
+        <button class="dbtn" type="button" @click="loadFavs">重试</button>
+      </div>
+
+      <div class="rv" v-else-if="reviewDeck.length">
+        <!-- 卡片堆：只画最上面 3 张，后面两张露出一点边，看起来像一叠 -->
+        <div class="rvstack">
+          <div
+            class="card rvcard"
+            v-for="(item, index) in reviewDeck.slice(0, 3)"
+            :key="item.k + item.key"
+            :class="{ top: index === 0, dragging: index === 0 && swipe.isDragging }"
+            :style="cardStyle(index)"
+            :aria-hidden="index > 0"
+            :inert="index > 0"
+            @pointerdown="index === 0 && swipeStart($event)"
+            @pointermove="index === 0 && swipeMove($event)"
+            @pointerup="index === 0 && swipeEnd()"
+            @pointercancel="index === 0 && swipeCancel()"
+            @click.capture="blockClickAfterDrag"
+          >
+            <!-- 拖动时慢慢浮现的提示，告诉你松手会发生什么 -->
+            <template v-if="index === 0">
+              <span class="rvstamp learned" :style="{ opacity: stampOpacity(1) }">Learned</span>
+              <span class="rvstamp again" :style="{ opacity: stampOpacity(-1) }">再来一遍</span>
+            </template>
+
+            <span class="fvtags">
+              <i class="fk" :class="item.k">{{ FKN[item.k] }}</i>
+              <i class="kimp" v-if="isImp(item.key)" title="重点">重</i>
+            </span>
+
+            <!-- 单词本身：点一下发音 -->
+            <b class="rvword" @click="speakWord(item.key)" title="点击发音">{{ T(item.key) }}</b>
+            <span class="rvipa" v-if="ipa(item.key)">/{{ ipa(item.key) }}/</span>
+
+            <!-- 循环播放：和收藏本是同一个按钮、同一套逻辑 -->
+            <button
+              class="fvloop"
+              type="button"
+              :class="{ on: loopWord === item.key }"
+              @click="toggleLoop(item.key)"
+              :aria-label="loopWord === item.key ? '停止循环播放' : '循环播放'"
+              :title="loopWord === item.key ? '停止循环播放' : '循环播放'"
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+                <path v-if="loopWord === item.key" d="M7 7h10v10H7z" />
+                <path v-else d="M8 5v14l11-7z" />
+              </svg>
+            </button>
+
+            <!-- 意思：一开始是藏起来的，点一下显示，再点一下又藏起来 -->
+            <span
+              class="rvmean"
+              role="button"
+              tabindex="0"
+              :class="{ hid: isMeaningHidden(item) }"
+              @click="toggleMeaning(item)"
+              @keydown.enter="toggleMeaning(item)"
+              :aria-label="isMeaningHidden(item) ? '显示释义' : favMeaning(item)"
+              :title="isMeaningHidden(item) ? '点击显示释义' : '点击隐藏释义'"
+            >
+              <span>{{ favMeaning(item) }}</span>
+            </span>
+
+            <button class="dbtn rvdetail" type="button" @click="openFav(item)">详情 ›</button>
+          </div>
+        </div>
+
+        <!-- 不想滑也可以点这两个按钮，效果和左滑、右滑一样 -->
+        <div class="rvacts">
+          <button class="rvbtn" type="button" @click="swipeAway(-1)">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5" />
+            </svg>
+            还没记住
+          </button>
+          <button class="rvbtn learned" type="button" @click="swipeAway(1)">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+            Learned
+          </button>
+        </div>
+        <p class="note rvhint">左滑 = 放到最后再来一遍，右滑 = 学完了</p>
+      </div>
+
+      <p class="note fvempty" v-else>
+        {{ reviewTab === 'all' ? '复习本是空的。在收藏本里点 Learned，词就会来到这里做第二次复习。' : '这一类没有要复习的了。' }}
+      </p>
+
+      <!-- 右滑会真的删除，手滑了可以在这里找回来 -->
+      <p class="rvundo" v-if="authUser && lastFinished">
+        已学完 <b>{{ lastFinished.key }}</b>
+        <button type="button" @click="undoFinish">撤销</button>
+      </p>
     </template>
     <!-- ==================== 短语详情 ==================== -->
     <template v-else-if="view==='pdet' && pcur">
