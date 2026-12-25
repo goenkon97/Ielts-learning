@@ -1084,6 +1084,12 @@ input[type="search"] {
   font-size: 11px;
   opacity: 0.7;
 }
+/* "再看 N 条例句"按钮：比普通小按钮大一点，手指好点 */
+.exmore {
+  margin: 4px 0 0;
+  padding: 8px 14px;
+  font-size: 13px;
+}
 .dex .play {
   top: 10px;
   right: 0;

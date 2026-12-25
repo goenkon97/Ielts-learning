@@ -622,6 +622,76 @@
           <p class="note" v-if="!dt.senses.length">词典里没有找到这个词。</p>
           <p class="note" v-if="dt.forms.length">词形变化：{{ dt.forms.join('、') }}</p>
         </section>
+        <!-- 例句：紧跟在释义下面，不用往下滑就能看到。
+             先只显示第一条（exShown），因为每条例句下面还带着短语和单词标签，全部展开会把后面的内容推得很远。 -->
+        <section v-if="exAll.length || onlMsg">
+          <h3>例句 <small>鼠标放在单词上可以查意思</small></h3>
+          <p class="sfrom" v-if="onlMsg">{{ onlMsg }}</p>
+          <div class="dex" v-for="(e, i) in exShown" :key="i" @mouseleave="hideTip">
+            <p
+              v-html="wrap(sHtml(e.s))"
+              @dblclick.stop="showTip($event, 'dt')"
+              @click.stop="clickSay($event)"
+            ></p>
+            <small v-if="e.t">{{ e.t }}</small>
+            <div class="chips sp exc" v-if="exCh(e.s).p.length">
+              <span class="chip pchip" v-for="c in exCh(e.s).p" :key="c[0]" @click.stop="speakPh(c[0], c[3])">
+                <span class="pxt">
+                  <span class="pw">{{ c[0] }}<i class="kimp" v-if="isImp(c[3])" title="重点">重</i></span>
+                  <i class="ip" v-if="c[1]">{{ c[1] }}</i>
+                </span>
+                <button class="dbtn" type="button" v-if="phrRow(c[3])" @click.stop="openPhr(c[3])">详情 ›</button>
+                <button
+                  class="fvmark"
+                  type="button"
+                  v-if="favOn &amp;&amp; (phrRow(c[3]))"
+                  :class="{on: isFav(kindOf(phrKey(c[3])), phrKey(c[3]))}"
+                  @click.stop="toggleFav(kindOf(phrKey(c[3])), phrKey(c[3]))"
+                  :aria-label="isFav(kindOf(phrKey(c[3])), phrKey(c[3])) ? '取消收藏' : '收藏'"
+                  :title="isFav(kindOf(phrKey(c[3])), phrKey(c[3])) ? '取消收藏' : '收藏'"
+                >
+                  <svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+                    <path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.4L5.5 21V4.5a1 1 0 0 1 1-1z" />
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="chips sp kwb exc" v-if="exCh(e.s).k.length">
+              <span class="chip" v-for="c in exCh(e.s).k" :key="c[3]" @click.stop="speakPh(c[0], c[3])">
+                {{ c[0] }}<i class="ps" v-if="c[1]">{{ c[1] }}</i>
+                <i class="ip" v-if="c[2]">{{ c[2] }}</i>
+                <button class="dbtn" type="button" @click.stop="openDetail(c[3])">详情 ›</button>
+                <button
+                  class="fvmark"
+                  type="button"
+                  v-if="favOn"
+                  :class="{on: isFav(kindOf(wk(c[3])), wk(c[3]))}"
+                  @click.stop="toggleFav(kindOf(wk(c[3])), wk(c[3]))"
+                  :aria-label="isFav(kindOf(wk(c[3])), wk(c[3])) ? '取消收藏' : '收藏'"
+                  :title="isFav(kindOf(wk(c[3])), wk(c[3])) ? '取消收藏' : '收藏'"
+                >
+                  <svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+                    <path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.4L5.5 21V4.5a1 1 0 0 1 1-1z" />
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <small class="src">{{ e.src }}<span class="onl" v-if="e.online">在线</span></small>
+            <button
+              class="play"
+              :class="{on: playing === e.s}"
+              @click="sayText(e.s, $event)"
+              :title="playing === e.s ? '停止' : '朗读例句'"
+            >
+              <span class="eq" v-if="playing === e.s"><i></i><i></i><i></i></span>
+              <template v-else>▶</template>
+            </button>
+          </div>
+          <!-- 例句不止一条时才出现：点一下展开剩下的，再点一下收起 -->
+          <button class="dbtn exmore" type="button" v-if="exAll.length > 1" @click="exOpen = !exOpen">
+            {{ exOpen ? '收起例句' : '再看 ' + (exAll.length - 1) + ' 条例句' }}
+          </button>
+        </section>
         <section v-if="dt.fam.length">
           <h3>词族 <small>同一个词根的其他形式</small></h3>
           <div class="fp" v-for="x in dt.fam" :key="x.w">
@@ -866,70 +936,6 @@
               </svg>
             </button>
             <u v-if="i === dt.curated && dt.curated" class="sepl">以下为拼写相近</u>
-          </div>
-        </section>
-        <section v-if="exAll.length || onlMsg">
-          <h3>例句 <small>鼠标放在单词上可以查意思</small></h3>
-          <p class="sfrom" v-if="onlMsg">{{ onlMsg }}</p>
-          <div class="dex" v-for="(e, i) in exAll" :key="i" @mouseleave="hideTip">
-            <p
-              v-html="wrap(sHtml(e.s))"
-              @dblclick.stop="showTip($event, 'dt')"
-              @click.stop="clickSay($event)"
-            ></p>
-            <small v-if="e.t">{{ e.t }}</small>
-            <div class="chips sp exc" v-if="exCh(e.s).p.length">
-              <span class="chip pchip" v-for="c in exCh(e.s).p" :key="c[0]" @click.stop="speakPh(c[0], c[3])">
-                <span class="pxt">
-                  <span class="pw">{{ c[0] }}<i class="kimp" v-if="isImp(c[3])" title="重点">重</i></span>
-                  <i class="ip" v-if="c[1]">{{ c[1] }}</i>
-                </span>
-                <button class="dbtn" type="button" v-if="phrRow(c[3])" @click.stop="openPhr(c[3])">详情 ›</button>
-                <button
-                  class="fvmark"
-                  type="button"
-                  v-if="favOn &amp;&amp; (phrRow(c[3]))"
-                  :class="{on: isFav(kindOf(phrKey(c[3])), phrKey(c[3]))}"
-                  @click.stop="toggleFav(kindOf(phrKey(c[3])), phrKey(c[3]))"
-                  :aria-label="isFav(kindOf(phrKey(c[3])), phrKey(c[3])) ? '取消收藏' : '收藏'"
-                  :title="isFav(kindOf(phrKey(c[3])), phrKey(c[3])) ? '取消收藏' : '收藏'"
-                >
-                  <svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
-                    <path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.4L5.5 21V4.5a1 1 0 0 1 1-1z" />
-                  </svg>
-                </button>
-              </span>
-            </div>
-            <div class="chips sp kwb exc" v-if="exCh(e.s).k.length">
-              <span class="chip" v-for="c in exCh(e.s).k" :key="c[3]" @click.stop="speakPh(c[0], c[3])">
-                {{ c[0] }}<i class="ps" v-if="c[1]">{{ c[1] }}</i>
-                <i class="ip" v-if="c[2]">{{ c[2] }}</i>
-                <button class="dbtn" type="button" @click.stop="openDetail(c[3])">详情 ›</button>
-                <button
-                  class="fvmark"
-                  type="button"
-                  v-if="favOn"
-                  :class="{on: isFav(kindOf(wk(c[3])), wk(c[3]))}"
-                  @click.stop="toggleFav(kindOf(wk(c[3])), wk(c[3]))"
-                  :aria-label="isFav(kindOf(wk(c[3])), wk(c[3])) ? '取消收藏' : '收藏'"
-                  :title="isFav(kindOf(wk(c[3])), wk(c[3])) ? '取消收藏' : '收藏'"
-                >
-                  <svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
-                    <path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.4L5.5 21V4.5a1 1 0 0 1 1-1z" />
-                  </svg>
-                </button>
-              </span>
-            </div>
-            <small class="src">{{ e.src }}<span class="onl" v-if="e.online">在线</span></small>
-            <button
-              class="play"
-              :class="{on: playing === e.s}"
-              @click="sayText(e.s, $event)"
-              :title="playing === e.s ? '停止' : '朗读例句'"
-            >
-              <span class="eq" v-if="playing === e.s"><i></i><i></i><i></i></span>
-              <template v-else>▶</template>
-            </button>
           </div>
         </section>
         <section>
@@ -2067,6 +2073,7 @@
 <script src="js/data/15-articles.js"></script>
 <script src="js/data/16-more-examples.js"></script>
 <script src="js/data/17-app-tables.js"></script>
+<script src="js/data/18-phrase-examples.js"></script>
 
 <!-- 3. 页面逻辑 -->
 <script src="js/app.js"></script>

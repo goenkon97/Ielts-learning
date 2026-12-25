@@ -4747,7 +4747,7 @@ createApp({
       if (r0) r0.forEach((i) => LOC.add(i));
     } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 311, t: "12-23 21:45" };
+    const VER = { n: 312, t: "12-25 20:30" };
     const onl = Vue.reactive({});
     const ONLK = "ielts_onl_v1";
     let onlC = {};
@@ -4936,6 +4936,16 @@ createApp({
       }
       return out;
     });
+
+    /* 单词详情里的例句：默认只显示第一条，点"再看 N 条例句"才全部展开 */
+    const exOpen = ref(false); // 现在有没有展开
+    // 页面上真正显示的例句：展开了就是全部，没展开就只取第一条（slice(0, 1) = 从第 0 条开始取，取到第 1 条之前）
+    const exShown = computed(() => (exOpen.value ? exAll.value : exAll.value.slice(0, 1)));
+    // 换到另一个单词时自动收起，不然上一个词展开过，下一个词也会是展开的
+    watch(detailW, () => {
+      exOpen.value = false;
+    });
+
     const dstack = ref([]);
     let origin = null;
     const artLoaded = ref(view.value === "art");
@@ -5397,6 +5407,8 @@ createApp({
       VER,
       onlSyn,
       exAll,
+      exOpen,
+      exShown,
       onlMsg,
       co,
       goBack,
