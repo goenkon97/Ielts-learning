@@ -1144,7 +1144,18 @@
 
             <!-- 单词本身：点一下发音 -->
             <b class="rvword" @click="speakWord(item.key)" title="点击发音">{{ T(item.key) }}</b>
-            <span class="rvipa" v-if="ipa(item.key)">/{{ ipa(item.key) }}/</span>
+            <!-- 音标：点一下也会发音，和单词详情里的音标一样。
+                 ph 是全站音标按钮共用的样式，rvipa 只调整它在卡片上的大小和位置。
+                 没有音标的词，这一行整个不显示。 -->
+            <button
+              class="ph rvipa"
+              type="button"
+              v-if="ipa(item.key)"
+              @click="speakWord(item.key)"
+              title="点击发音"
+            >
+              /{{ ipa(item.key) }}/
+            </button>
 
             <!-- 循环播放：和收藏本是同一个按钮、同一套逻辑 -->
             <button

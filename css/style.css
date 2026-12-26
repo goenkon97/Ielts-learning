@@ -4156,9 +4156,9 @@ html.skin-ox .netspin {
   overflow-wrap: anywhere; /* 太长就换行 */
   cursor: pointer;
 }
-.rvipa {
-  margin-top: -8px;
-  color: var(--sub);
+/* 音标按钮：颜色、点按的效果都用共用的 .ph，这里只把字放大一点，并往单词靠近一些 */
+.ph.rvipa {
+  margin-top: -10px;
   font-size: 16px;
 }
 /* 意思：藏起来时文字还在原位，只是变透明、盖上色块，所以高度不变，切换时别的东西不会跳 */
