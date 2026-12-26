@@ -1,268 +1,273 @@
 /* 页面逻辑（app.js）里用到的几张大表，单独放在这里，免得把代码淹没 */
 
-/* IMPW：重点单词表（学术词表 AWL 的全部变形，一行 12 个） */
+/* IMPW：重点单词表，页面上标"重"的单词就是这些。这里只写原形，
+   复数、过去式这些变形由 js/app.js 里的 isImp 自动还原，不用另外写。
+
+   怎么选出来的（2026-12-26 重新标的）：
+   ① 难度：牛津 5000 词表给每个词标了等级（A1 最简单，C1 很难）。B2 到 C1 大致对应雅思 6 到 7 分以上，优先选这一段。
+   ② 证据：光是难度合适还不够，还要另有证据说明雅思用得上，比如：学术词表 AWL 收了、词典标了"雅思"、
+      站内的雅思文章里出现过、站内重点同义词里有。
+   ③ 话题词：像 pollution，牛津算很简单的 A2，但雅思写作经常要用，所以单独加进来。
+   参考：Oxford 5000；CEFR-J Vocabulary Profile 1.5（东京外国语大学 投野研究室）和 Octanove C1/C2 词表；AWL（Coxhead 2000）。
+   注意：雅思官方没有公布过重点词表，所以这是参考，不是标准答案。想增减，直接在下面加词或删词就行。 */
 const IMPW = new Set(
-  `abandon abandoned abandoning abandonment abandons abnormal abnormally abstract abstraction abstractions abstractly abstracts
-  academia academic academically academics academies academy access accessed accesses accessibility accessible accessing
-  accommodate accommodated accommodates accommodating accommodation accompanied accompanies accompaniment accompany accompanying accumulate accumulated
-  accumulates accumulating accumulation accuracy accurate accurately achievable achieve achieved achievement achievements achieves
-  achieving acknowledge acknowledged acknowledgement acknowledges acknowledging acquire acquired acquires acquiring acquisition acquisitions
-  adapt adaptability adaptable adaptation adaptations adapted adapting adaptive adapts adequacy adequate adequately
-  adjacent adjust adjusted adjusting adjustment adjustments adjusts administrate administrates administration administrations administrative
-  administratively administrator administrators adult adulthood adults advocacy advocate advocated advocates advocating affect
-  affected affecting affective affectively affects aggregate aggregated aggregates aggregating aggregation aid aided
-  aiding aids albeit allocate allocated allocates allocating allocation allocations alter alterable alteration
-  alterations altered altering alternate alternating alternative alternatively alternatives alters ambiguities ambiguity ambiguous
-  amend amended amending amendment amendments amends analogies analogous analogy analyse analysed analyser
-  analysers analyses analysing analysis analyst analysts analytic analytical analytically analyze analyzed analyzes
-  analyzing annual annually anticipate anticipated anticipates anticipating anticipation apparent apparently append appended
-  appendices appending appendix appendixes appends appreciable appreciably appreciate appreciated appreciates appreciating appreciation
-  approach approachable approached approaches approaching appropriacy appropriate appropriately appropriateness approximate approximated approximately
-  approximates approximating approximation approximations arbitrarily arbitrariness arbitrary area areas aspect aspects assemble
-  assembled assembles assemblies assembling assembly assess assessable assessed assesses assessing assessment assessments
-  assign assigned assigning assignment assignments assigns assist assistance assistant assistants assisted assisting
-  assists assume assumed assumes assuming assumption assumptions assurance assurances assure assured assuredly
-  assures assuring attach attached attaches attaching attachment attachments attain attainable attained attaining
-  attainment attainments attains attitude attitudes attributable attribute attributed attributes attributing attribution author
-  authored authoring authoritative authorities authority authors authorship automate automated automates automatic automatically
-  automating automation availability available aware awareness behalf beneficial beneficiaries beneficiary benefit benefited
-  benefiting benefits bias biased biases biasing bond bonded bonding bonds brevity brief
-  briefed briefing briefly briefs bulk bulky capabilities capability capable capacities capacity categories
-  categorisation categorise categorised categorises categorising categorization categorized categorizes categorizing category cease ceased
-  ceaseless ceases ceasing challenge challenged challenger challengers challenges challenging channel channelled channelling
-  channels chapter chapters chart charted charting charts chemical chemically chemicals circumstance circumstances
-  citation citations cite cited cites citing civil clarification clarified clarifies clarify clarifying
-  clarity classic classical classics clause clauses co-operate co-operated co-operates co-operation co-operative co-operatively
-  co-ordinate co-ordinated co-ordinates co-ordinating co-ordination co-ordinator co-ordinators code coded codes coding coherence
-  coherent coherently coincide coincided coincidence coincidences coincident coincidental coincides coinciding collapse collapsed
-  collapses collapsible collapsing colleague colleagues commence commenced commencement commences commencing comment commentaries
-  commentary commentator commentators commented commenting comments commission commissioned commissioner commissioners commissioning commissions
-  commit commitment commitments commits committed committing commodities commodity communicable communicate communicated communicates
-  communicating communication communications communicative communicatively communities community compatibility compatible compensate compensated compensates
-  compensating compensation compensations compensatory compilation compilations compile compiled compiles compiling complement complementary
-  complemented complementing complements complex complexities complexity component componentry components compound compounded compounding
-  compounds comprehensive comprehensively comprise comprised comprises comprising computable computation computational computations compute
-  computed computer computerised computers computing conceivable conceivably conceive conceived conceives conceiving concentrate
-  concentrated concentrates concentrating concentration concept conception concepts conceptual conceptualisation conceptualise conceptualised conceptualises
-  conceptualising conceptually conclude concluded concludes concluding conclusion conclusions conclusive conclusively concurrent concurrently
-  conduct conducted conducting conducts confer conference conferences conferred conferring confers confine confined
-  confines confining confirm confirmation confirmed confirming confirms conflict conflicted conflicting conflicts conform
-  conformability conformable conformance conformation conformed conforming conformist conformists conformity conforms consensus consent
-  consented consenting consents consequence consequences consequent consequently considerable considerably consist consisted consistency
-  consistent consistently consisting consists constancy constant constantly constants constituencies constituency constituent constituents
-  constitute constituted constitutes constituting constitution constitutional constitutionally constitutions constitutive constrain constrained constraining
-  constrains constraint constraints construct constructed constructing construction constructions constructive constructs consult consultancy
-  consultant consultants consultation consultations consultative consulted consulting consults consume consumed consumer consumers
-  consumes consuming consumption contact contactable contacted contacting contacts contemporaries contemporary context contexts
-  contextual contextualise contextualised contextualising contextualize contextualized contextualizing contract contracted contracting contractor contractors
-  contracts contradict contradicted contradicting contradiction contradictions contradictory contradicts contrarily contrary contrast contrasted
-  contrasting contrastive contrasts contribute contributed contributes contributing contribution contributions contributor contributors controversial
-  controversially controversies controversy convene convened convenes convening convention conventional conventionally conventions converse
-  conversely conversion conversions convert converted convertible converting converts convince convinced convinces convincing
-  convincingly cooperate cooperated cooperates cooperating cooperation cooperative cooperatively coordinate coordinated coordinates coordinating
-  coordination coordinator coordinators core cored cores coring corporate corporates corporation corporations correspond
-  corresponded correspondence corresponding correspondingly corresponds couple coupled couples coupling create created creates
-  creating creation creations creative creatively creativity creator creators credit credited crediting creditor
-  creditors credits criteria criterion crucial crucially cultural culturally culture cultured cultures currencies
-  currency cycle cycled cycles cyclic cyclical cycling data debatable debate debated debates
-  debating decade decades decline declined declines declining deduce deduced deduces deducing deduction
-  deductions definable define defined defines defining definite definitely definition definitions definitive demonstrable
-  demonstrably demonstrate demonstrated demonstrates demonstrating demonstration demonstrations demonstrative demonstratively demonstrator demonstrators deniable
-  denial denials denied denies denotation denotations denote denoted denotes denoting deny denying
-  depress depressed depresses depressing depression deregister deregistered deregistering deregisters deregistration deregulated deregulates
-  deregulating deregulation derivation derivations derivative derivatives derive derived derives deriving design designed
-  designer designers designing designs despite detect detectable detected detecting detection detective detectives
-  detector detectors detects deviate deviated deviates deviating deviation deviations device devices devote
-  devoted devotedly devotes devoting devotion devotions differentiate differentiated differentiates differentiating differentiation dimension
-  dimensional dimensions diminish diminished diminishes diminishing diminution discrete discretely discretion discretionary discriminate
-  discriminated discriminates discriminating discrimination disestablish disestablished disestablishes disestablishing disestablishment displace displaced displacement
-  displaces displacing display displayed displaying displays disposable disposal dispose disposed disposes disposing
-  disproportion disproportionate disproportionately dissimilar distinct distinction distinctions distinctive distinctively distinctly distort distorted
-  distorting distortion distortions distorts distribute distributed distributing distribution distributional distributions distributive distributor
-  distributors diverse diversely diversification diversified diversifies diversify diversifying diversity document documentation documented
-  documenting documents domain domains domestic domestically domesticate domesticated domesticating domestics dominance dominant
-  dominate dominated dominates dominating domination draft drafted drafting drafts drama dramas dramatic
-  dramatically dramatisation dramatisations dramatise dramatised dramatises dramatising dramatist dramatists dramatization dramatizations dramatize
-  dramatized dramatizes dramatizing duration dynamic dynamically dynamics economic economical economically economics economies
-  economist economists economy edit edited editing edition editions editor editorial editorials editors
-  edits element elements eliminate eliminated eliminates eliminating elimination emerge emerged emergence emergent
-  emerges emerging emphasis emphasise emphasised emphasises emphasising emphasize emphasized emphasizes emphasizing emphatic
-  emphatically empirical empirically empiricism enable enabled enables enabling encounter encountered encountering encounters
-  energetic energetically energies energy enforce enforced enforcement enforces enforcing enhance enhanced enhancement
-  enhances enhancing enormity enormous enormously ensure ensured ensures ensuring entities entity environment
-  environmental environmentalist environmentalists environmentally environments equate equated equates equating equation equations equip
-  equipment equipped equipping equips equivalence equivalent erode eroded erodes eroding erosion erroneous
-  erroneously error errors establish established establishes establishing establishment establishments estate estates estimate
-  estimated estimates estimating estimation estimations ethic ethical ethically ethics ethnic ethnicity evaluate
-  evaluated evaluates evaluating evaluation evaluations evaluative eventual eventuality eventually evidence evidenced evident
-  evidential evidently evolution evolutionary evolutionist evolutionists evolve evolved evolves evolving exceed exceeded
-  exceeding exceeds exclude excluded excludes excluding exclusion exclusionary exclusionist exclusions exclusive exclusively
-  exhibit exhibited exhibiting exhibition exhibitions exhibits expand expanded expanding expands expansion expansionism
-  expansive expert expertise expertly experts explicit explicitly exploit exploitation exploited exploiting exploits
-  export exported exporter exporters exporting exports expose exposed exposes exposing exposure exposures
-  external externalisation externalise externalised externalises externalising externality externalization externalize externalized externalizes externalizing
-  externally extract extracted extracting extraction extracts facilitate facilitated facilitates facilitating facilitation facilitator
-  facilitators facilities facility factor factored factoring factors feature featured features featuring federal
-  federation federations fee fees file filed files filing final finalise finalised finalises
-  finalising finality finalize finalized finalizes finalizing finally finals finance financed finances financial
-  financially financier financiers financing finite flexibility flexible fluctuate fluctuated fluctuates fluctuating fluctuation
-  fluctuations focus focused focuses focusing focussed focussing format formats formatted formatting formula
-  formulae formulas formulate formulated formulating formulation formulations forthcoming found foundation foundations founded
-  founder founders founding framework frameworks function functional functionally functioned functioning functions fund
-  fundamental fundamentally funded funder funders funding funds furthermore gender genders generate generated
-  generates generating generation generations global globalisation globalization globally globe goal goals grade
-  graded grades grading grant granted granting grants guarantee guaranteed guaranteeing guarantees guideline
-  guidelines hence hierarchical hierarchies hierarchy highlight highlighted highlighting highlights hypotheses hypothesis hypothesise
-  hypothesised hypothesises hypothesising hypothesize hypothesized hypothesizes hypothesizing hypothetical hypothetically identical identically identifiable
-  identification identified identifies identify identifying identities identity ideological ideologically ideologies ideology ignorance
-  ignorant ignore ignored ignores ignoring illegal illegality illegally illogical illogically illustrate illustrated
-  illustrates illustrating illustration illustrations illustrative image imagery images immature immaturity immigrant immigrants
-  immigrate immigrated immigrates immigrating immigration impact impacted impacting impacts implement implementation implemented
-  implementing implements implicate implicated implicates implicating implication implications implicit implicitly implied implies
-  imply implying impose imposed imposes imposing imposition imprecise inaccessible inaccuracies inaccuracy inaccurate
-  inadequacies inadequacy inadequate inadequately inappropriacy inappropriate inappropriately incapable incapacitate incapacitated incentive incentives
-  incidence incident incidentally incidents inclination inclinations incline inclined inclines inclining incoherent incoherently
-  income incomes incompatibility incompatible inconceivable inconceivably inconclusive inconclusively inconsistencies inconsistency inconsistent inconstancy
-  inconstantly incorporate incorporated incorporates incorporating incorporation indefinite indefinitely index indexed indexes indexing
-  indicate indicated indicates indicating indication indications indicative indicator indicators indiscrete indiscretion indistinct
-  indistinctly individual individualised individualism individualist individualistic individualists individuality individually individuals induce induced
-  induces inducing induction inevitability inevitable inevitably infer inference inferences inferred inferring infers
-  infinite infinitely inflexibility inflexible infrastructure infrastructures inherent inherently inhibit inhibited inhibiting inhibition
-  inhibitions inhibits initial initially initiate initiated initiates initiating initiation initiations initiative initiatives
-  initiator initiators injure injured injures injuries injuring injury innovate innovated innovates innovating
-  innovation innovations innovative innovator innovators input inputs insecure insecurities insecurity insert inserted
-  inserting insertion inserts insight insightful insights insignificant insignificantly inspect inspected inspecting inspection
-  inspections inspector inspectors inspects instability instance instances institute instituted institutes instituting institution
-  institutional institutionalise institutionalised institutionalises institutionalising institutionalized institutionalizes institutionalizing institutionally institutions instruct instructed
-  instructing instruction instructions instructive instructor instructors instructs insufficient insufficiently integral integrate integrated
-  integrates integrating integration integrity intelligence intelligent intelligently intense intensely intenseness intensification intensified
-  intensifies intensify intensifying intension intensity intensive intensively interact interacted interacting interaction interactions
-  interactive interactively interacts intermediate internal internalise internalised internalises internalising internalize internalized internalizes
-  internalizing internally interpret interpretation interpretations interpretative interpreted interpreting interpretive interprets interval intervals
-  intervene intervened intervenes intervening intervention interventions intrinsic intrinsically invalidate invalidity invariable invariably
-  invest invested investigate investigated investigates investigating investigation investigations investigative investigator investigators investing
-  investment investments investor investors invests invisibility invisible invoke invoked invokes invoking involve
-  involved involvement involves involving irrational irrelevance irrelevant irreversible isolate isolated isolates isolating
-  isolation isolationism issue issued issues issuing item itemisation itemise itemised itemises itemising
-  items job jobs journal journals justifiable justifiably justification justifications justified justifies justify
-  justifying label labeled labeling labelled labelling labels labor labored labors labour laboured
-  labouring labours layer layered layering layers lecture lectured lecturer lecturers lectures lecturing
-  legal legality legally legislate legislated legislates legislating legislation legislative legislator legislators legislature
-  levies levy liberal liberalisation liberalise liberalised liberalises liberalising liberalism liberalization liberalize liberalized
-  liberalizes liberalizing liberally liberals liberate liberated liberates liberating liberation liberations liberator liberators
-  licence licences license licensed licenses licensing likewise link linkage linkages linked linking
-  links locate located locating location locations logic logical logically logician logicians maintain
-  maintained maintaining maintains maintenance major majorities majority manipulate manipulated manipulates manipulating manipulation
-  manipulations manipulative manual manually manuals margin marginal marginally margins maturation maturational mature
-  matured matures maturing maturity max maximisation maximise maximised maximises maximising maximization maximize
-  maximized maximizes maximizing maximum mechanism mechanisms media mediate mediated mediates mediating mediation
-  medical medically medium mental mentality mentally method methodical methodological methodologies methodology methods
-  migrant migrants migrate migrated migrates migrating migration migrations migratory military minimal minimalisation
-  minimalise minimalised minimalises minimalising minimalist minimalistic minimalists minimalization minimalize minimalized minimalizes minimalizing
-  minimally minimise minimised minimises minimising minimize minimized minimizes minimizing minimum ministered ministerial
-  ministering ministries ministry minor minorities minority minors misinterpret misinterpretation misinterpretations misinterpreted misinterpreting
-  misinterprets mode modes modification modifications modified modifies modify modifying monitor monitored monitoring
-  monitors motivate motivated motivates motivating motivation motivations motive motives multidimensional mutual mutually
-  negate negated negates negating negative negatively negatives network networked networking networks neutral
-  neutralisation neutralise neutralised neutralises neutralising neutrality neutralization neutralize neutralized neutralizes neutralizing nevertheless
-  non-conformist non-conformists non-conformity non-traditional nonconformist nonconformists nonconformity nonetheless norm normal normalisation normalise
-  normalised normalises normalising normality normalization normalize normalized normalizes normalizing normally norms notion
-  notions notwithstanding nuclear objective objectively objectivity obtain obtainable obtained obtaining obtains obvious
-  obviously occupancy occupant occupants occupation occupational occupations occupied occupier occupiers occupies occupy
-  occupying occur occurred occurrence occurrences occurring occurs odd odds offset offsets offsetting
-  ongoing option optional options orient orientate orientated orientates orientating orientation oriented orienting
-  orients outcome outcomes output outputs over-estimate overall overestimate overestimated overestimates overestimating overlap
-  overlapped overlapping overlaps overseas panel panelled panelling panels paradigm paradigms paragraph paragraphing
-  paragraphs parallel paralleled parallelled parallelling parallels parameter parameters participant participants participate participated
-  participates participating participation participatory partner partners partnership partnerships passive passively passivity perceive
-  perceived perceives perceiving percent percentage percentages perception perceptions period periodic periodical periodically
-  periodicals periods persist persisted persistence persistent persistently persisting persists perspective perspectives phase
-  phased phases phasing phenomena phenomenal phenomenon philosopher philosophers philosophical philosophically philosophies philosophise
-  philosophised philosophises philosophising philosophize philosophized philosophizes philosophizing philosophy physical physically plus pluses
-  policies policy portion portions pose posed poses posing positive positively potential potentially
-  practitioner practitioners precede preceded precedence precedent precedes preceding precise precisely precision predict
-  predictability predictable predictably predicted predicting prediction predictions predicts predominance predominant predominantly predominate
-  predominated predominates predominating preliminaries preliminary presumably presume presumed presumes presuming presumption presumptions
-  presumptuous previous previously primacy primarily primary prime principal principally principle principled principles
-  prior priorities prioritisation prioritise prioritised prioritises prioritising prioritization prioritize prioritized prioritizes prioritizing
-  priority procedural procedure procedures proceed proceeded proceeding proceedings proceeds process processed processes
-  processing professional professionalism professionally professionals prohibit prohibited prohibiting prohibition prohibitions prohibitive prohibits
-  project projected projecting projection projections projects promote promoted promoter promoters promotes promoting
-  promotion promotions proportion proportional proportionally proportionate proportionately proportions prospect prospective prospects protocol
-  protocols psychological psychologically psychologist psychologists psychology publication publications publish published publisher publishers
-  publishes publishing purchase purchased purchaser purchasers purchases purchasing pursue pursued pursues pursuing
-  pursuit pursuits qualitative qualitatively quotation quotations quote quoted quotes quoting radical radically
-  radicals random randomly randomness range ranged ranges ranging ratio rational rationalisation rationalisations
-  rationalise rationalised rationalises rationalising rationalism rationality rationalization rationalizations rationalize rationalized rationalizes rationally
-  ratios re-evaluate re-evaluated re-evaluates re-evaluating re-evaluation react reacted reacting reaction reactionaries reactionary
-  reactions reactivate reactivation reactive reactor reactors reacts readjust readjusted readjusting readjustment readjustments
-  readjusts reassess reassessed reassessing reassessment reassign reassigned reassigning reassigns recommenced recommences recommencing
-  reconstruct reconstructed reconstructing reconstruction reconstructs recover recoverable recovered recovering recovers recovery recreate
-  recreated recreates recreating redefine redefined redefines redefining redistribute redistributed redistributes redistributing redistribution
-  redraft redrafted redrafting redrafts refine refined refinement refinements refines refining refocus refocused
-  refocuses refocusing refocussed refocusses refocussing reformulate reformulated reformulating reformulation reformulations regime regimes
-  region regional regionally regions register registered registering registers registration regulate regulated regulates
-  regulating regulation regulations regulator regulators regulatory reinforce reinforced reinforcement reinforcements reinforces reinforcing
-  reinterpret reinterpretation reinterpretations reinterpreted reinterpreting reinterprets reinvest reinvested reinvesting reinvestment reinvests reject
-  rejected rejecting rejection rejections rejects relax relaxation relaxed relaxes relaxing release released
-  releases releasing relevance relevant reliability reliable reliably reliance reliant relied relies relocate
-  relocated relocates relocating relocation reluctance reluctant reluctantly rely relying removable removal removals
-  remove removed removes removing reoccur reoccurred reoccurring reoccurs reorient reorientation require required
-  requirement requirements requires requiring reschedule rescheduled reschedules rescheduling research researched researcher researchers
-  researches researching reside resided residence resident residential residents resides residing resolution resolve
-  resolved resolves resolving resource resourced resourceful resources resourcing respond responded respondent respondents
-  responding responds response responses responsive responsiveness restoration restore restored restores restoring restrain
-  restrained restraining restrains restraint restraints restrict restricted restricting restriction restrictions restrictive restrictively
-  restricts restructure restructured restructures restructuring retain retained retainer retainers retaining retains retention
-  retentive reveal revealed revealing reveals revelation revelations revenue revenues reversal reversals reverse
-  reversed reverses reversible reversing revise revised revises revising revision revisions revolution revolutionaries
-  revolutionary revolutionise revolutionised revolutionises revolutionising revolutionist revolutionists revolutionize revolutionized revolutionizes revolutionizing revolutions
-  rigid rigidities rigidity rigidly role roles route routed routes routing s scenario
-  scenarios schedule scheduled schedules scheduling schematic schematically scheme schemed schemes scheming scope
-  section sectioned sectioning sections sector sectors secure secured securely secures securing securities
-  security seek seeking seeks select selected selecting selection selections selective selectively selector
-  selectors selects sequence sequenced sequences sequencing sequential sequentially series sex sexes sexism
-  sexual sexuality sexually shift shifted shifting shifts significance significant significantly signified signifies
-  signify signifying similar similarities similarity similarly simulate simulated simulates simulating simulation site
-  sites so-called sole solely somewhat sought source sourced sources sourcing specifiable specific
-  specifically specification specifications specificity specifics specified specifies specify specifying sphere spheres spherical
-  spherically stabilisation stabilise stabilised stabilises stabilising stability stabilization stabilize stabilized stabilizes stabilizing
-  stable statistic statistical statistically statistician statisticians statistics status straightforward strategic strategically strategies
-  strategist strategists strategy stress stressed stresses stressful stressing structural structurally structure structured
-  structures structuring style styled styles styling stylise stylised stylises stylish stylising stylize
-  stylized stylizes stylizing submission submissions submit submits submitted submitting subordinate subordinates subordination
-  subsequent subsequently subsidiary subsidies subsidise subsidised subsidises subsidising subsidize subsidized subsidizes subsidizing
-  subsidy substitute substituted substitutes substituting substitution succession successions successive successively successor successors
-  sufficiency sufficient sufficiently sum summaries summarisation summarisations summarise summarised summarises summarising summarization
-  summarizations summarize summarized summarizes summarizing summary summation summed summing sums supplement supplementary
-  supplemented supplementing supplements survey surveyed surveying surveys survival survive survived survives surviving
-  survivor survivors suspend suspended suspending suspends suspension sustain sustainability sustainable sustained sustaining
-  sustains sustenance symbol symbolic symbolically symbolise symbolised symbolises symbolising symbolism symbolize symbolized
-  symbolizes symbolizing symbols tape taped tapes taping target targeted targeting targets task
-  tasks team teamed teaming teams technical technically technique techniques technological technologically technology
-  temporarily temporary tense tensely tenser tensest tension tensions terminal terminals terminate terminated
-  terminates terminating termination terminations text texts textual thematic thematically theme themes theoretical
-  theoretically theories theorist theorists theory thereby theses thesis topic topical topics trace
-  traceable traced traces tracing tradition traditional traditionalist traditionally traditions transfer transferable transference
-  transferred transferring transfers transform transformation transformations transformed transforming transforms transit transited transiting
-  transition transitional transitions transitory transits transmission transmissions transmit transmits transmitted transmitting transport
-  transportation transported transporter transporters transporting transports trend trends trigger triggered triggering triggers
-  ultimate ultimately unaccompanied unaffected unaided unalterable unaltered unambiguous unambiguously unanticipated unappreciated unapproachable
-  unassessed unassigned unassisted unattached unattainable unavailable unaware unbiased uncharted uncommunicative unconfined unconstitutional
-  unconstrained uncontextualised uncontextualized uncontroversial unconventional unconvinced uncultured undefined undeniable under-resourced underestimate underestimated
-  underestimates underestimating undergo undergoes undergoing undergone underlay underlie underlies underlying undertake undertaken
-  undertakes undertaking undertook underwent undiminished uneconomical unethical unfounded unidentifiable unification unified unifies
-  uniform uniformity uniformly unify unifying uninjured unintelligent uninvolved unique uniquely uniqueness unjustified
-  unlicensed unmodified unmonitored unmotivated unobtainable unparalleled unprecedented unpredictability unpredictable unprincipled unpublished unregulated
-  unreliable unresolved unresourceful unresponsive unrestrained unrestricted unrestrictive unscheduled unspecified unstable unstressed unstructured
-  unsustainable utilisation utilise utilised utiliser utilisers utilises utilising utilities utility utilization utilize
-  utilized utilizes utilizing valid validate validated validating validation validity validly variability variable
-  variables variably variance variant variants variation variations varied varies vary varying vehicle
-  vehicles version versions via violate violated violates violating violation violations virtual virtually
-  visibility visible visibly vision visions visual visualisation visualise visualised visualising visualization visualize
-  visualized visualizing visually vol volume volumes voluntarily voluntary volunteer volunteered volunteering volunteers
-  welfare whereas whereby widespread`
-    .trim().split(/\s+/));
+  [
+    /* 难度在 B2 到 C1，而且另有证据：1546 个 */
+    `
+    abandon abolish absence absorb abstract absurd abundance abuse academy accelerate
+    acceptable acceptance accessible accommodate accompany accomplish accordingly accountant accumulate accumulation
+    accuracy accurate accurately accuse acknowledge acquire acquisition acute adapt adaptation
+    addiction additional adequate adequately adjacent adjust adjustment administer administration administrative
+    administrator admission adopt advance adverse advocate aesthetic affection affordable aftermath
+    agency aggressive agriculture aid aids albeit allege alliance allocate allocation
+    allowance ally alongside alter altogether amateur ambulance amend amendment analogy
+    analyst ancestor anchor anger annual annually anonymous anticipate anxiety anxious
+    apparatus apparent apparently appeal appetite applicant appoint appreciation approach appropriate
+    appropriately approval approve arbitrary archive arise array artificial artistic aspect
+    aspiration aspire assemble assembly assert assess assessment asset assign assistance
+    associate associated association assume assumption assurance assure asylum attachment attain
+    attempt attendance attribute auction audio authentic automatic automatically autonomy availability
+    awareness bacteria badge ballot barely bargain barrier behalf being benchmark
+    beneath beneficial beneficiary bet beyond bias bind biological blame blanket
+    blind boast bond bonus boom boost bounce bound boundary breach
+    breakdown breakthrough breed brief briefly broad broadcast broadcaster budget bulk
+    burden cabinet cable calculate canal cancel cancer capability capable capacity
+    capture carbon carve cast cattle caution cautious cease cell certainty
+    certificate challenging chaos characteristic charm chase cheer chief chronic circuit
+    circulate circumstance cite citizen civic civil clarify clarity clash classic
+    classify cling clinic clinical closely cluster coastal cognitive coincide coincidence
+    collaborate collaboration collapse collective collision colonial colony combination comfort commence
+    commentary commentator commerce commission commissioner commitment committee commodity companion comparable
+    compassion compelling compensate compensation competence compile complement complexity compliance complicated
+    complication component compose composition compound comprehensive comprise compromise compulsory compute
+    conceal concede conceive concentration concept conception concern concerned concession concrete
+    condemn conduct confer confidence confine confirmation conflict confront confusion conquer
+    consensus consent consequently conservation conservative conserve considerable considerably consistency consistent
+    consistently consolidate constant constantly constituency constitute constitution constitutional constraint construct
+    construction consult consultant consultation consumption contemporary contend contest contract contractor
+    contradiction contrary contribute contribution contributor controversial controversy convenience convention conventional
+    conversion convert convey convict conviction convinced convincing cooperate cooperative coordinate
+    coordination coordinator cope core corporate corporation correlate correlation correspond correspondence
+    corresponding corrupt costly council counter counterpart countless coverage crack craft
+    crash creation creativity creator creature credible crew crisis criterion critic
+    critical criticism crop crucial cruise crush cue cultivate cure curiosity
+    curriculum curve cutting dam damaging database deadline debate debris debt
+    decisive declaration declare decline decrease dedicated deem default defeat defect
+    defence defend defender deficiency deficit defy delay delegate delete deliberate
+    deliberately delivery demand democracy demonstrate demonstration denial denounce dense deny
+    dependence dependent depict deposit depressed depressing depression deprive derive descend
+    descent deserve designate desirable destruction destructive detailed detect detection deteriorate
+    determination devastate devise devote diagnose differ differentiate dignity dilemma dimension
+    diminish dip disabled disagreement discard discharge discipline disclose discourage discretion
+    discrimination dismiss disorder displace display disposal dispose dispute disrupt distant
+    distinct distinction distinctive distinguish distort distract distress distribute distribution district
+    disturb disturbing diverse diversity divert division documentation domain domestic dominance
+    dominant dominate donation dose dot dozen draft drain dramatic dramatically
+    drift drought dual dull dump duration dynamic earnings ease economics
+    economist edit edition editorial educator effectiveness efficiency efficient elaborate elderly
+    elegant elementary elevate eliminate elite elsewhere embark embed embody embrace
+    emerge emergence emission emotional emphasis emphasise empirical enable encounter encouraging
+    endorse endure enforce enforcement engage engagement enhance enquiry enrich ensure
+    enterprise enthusiasm enthusiast enthusiastic entire entirely entitle entity entrepreneur epidemic
+    equality equation equip equivalent era erect erupt escalate establish establishment
+    estate estimate ethic ethical ethnic evaluate evaluation evident evolution evolutionary
+    evolve exaggerate examination exceed exception exceptional excess exclude exclusion exclusive
+    exclusively execute executive exert exhibit exile existence expansion expectation expenditure
+    expense expertise explicit explicitly exploit exploitation explosive expose exposure extend
+    extension extensive extent external extract extraordinary fabric facilitate facility fade
+    failed failure fairness faith fake fare fatal fault feat federal
+    fee feedback fibre fierce filter finance finding firm flaw fleet
+    flexibility flexible flourish fluid forecast format former formula formulate forthcoming
+    fortune fossil foster found foundation founder fraction fragile fragment framework
+    fraud freedom freely frequency frequent fulfil fully functional fund fundamental
+    fundamentally funding furious furthermore gain gang gender gene generate generic
+    genetic genuine glimpse globalisation globe gorgeous govern gradually grand grant
+    grasp grave gravity greatly greenhouse grid gross guarantee guideline habitat
+    hail halt handful handle harbour harm harmful harsh haunt hazard
+    heal healthcare hearing heighten hence heritage hidden hierarchy hint historian
+    horizon hostile household housing humanity humble hunger hunting hydrogen hypothesis
+    identical identification ideological ideology ignorance illusion illustrate illustration imagery imagination
+    immense immigration imminent immune implement implementation implication imply impose inadequate
+    inappropriate incentive incidence incident inclined income incorporate increasingly incur independence
+    index indication indicator indigenous induce industrial inequality inevitable inevitably infant
+    infection infer inflation inflict influential infrastructure inhabitant inherent inherit inhibit
+    initial initially initiate initiative injection innovation innovative input insert insertion
+    insight insist inspect inspection inspector inspire install instance instinct institute
+    institution institutional instruct insufficient insurance integral integrate integrated integration integrity
+    intellectual intended intense intensify intensity intensive interact interaction interactive interim
+    intermediate internal interpret interpretation interval intervene intervention intriguing investigation investigator
+    investment investor invisible invoke involvement irony irrelevant isolate isolated isolation
+    journalism judgement judicial junction junior jurisdiction jury justice justification justify
+    kidney labour landmark landscape lane largely laser launch leak leap
+    legacy legislation legislative legislature legitimate lengthy lethal liberal liberation licence
+    license lifelong lifetime likelihood likewise limitation limited linger literacy litter
+    load loan log logic logical loom lottery lower magnetic mainstream
+    maintain maintenance majority mandate mandatory manipulate manipulation manufacture manufacturing manuscript
+    margin marginal marine marker mass massive master matching mature maximise
+    maximum means measurement mechanism medal medication medieval membership mentor merely
+    merit methodology migration military mineral minimal minimise minimum mining minister
+    ministry minor minority missile mission mixed mobility mode moderate modest
+    modification modify momentum monitor monopoly moral morality moreover mortgage motion
+    motivate motivation motive mount moving multiply municipal mutual namely navigation
+    neglect negotiate neighbouring neutral nevertheless nonetheless norm notable notion notorious
+    numerous nursery nursing nutrition obesity objection objective obligation oblige observation
+    observe obstacle obtain occupation occupy occurrence odds offence offend offering
+    ongoing opening openly operate operator opponent oppose opt optimism oral
+    organic orientation origin originate otherwise outbreak outcome outlet outline outlook
+    output overall overcome overlook overnight overseas oversee overturn overwhelm owe
+    ownership oxygen pace palm panel parallel parameter parental parliament partial
+    participant participation partly partnership passage passive patch patent patience peak
+    peculiar peer penalty pension perceive perception permanent permit persist persistent
+    perspective phase phenomenon philosopher philosophical philosophy physician pill pioneer pit
+    pitch placement plain plea pledge plunge pole portfolio portion portray
+    pose possess postpone potential potentially practitioner precede precedent precious precise
+    precisely precision predecessor predictable predominantly preference prejudice preliminary premise premium
+    prescribe presence preserve prestigious presumably presume prevail prevention prey primarily
+    prime principal principle prior priority privacy privilege probable probe procedure
+    proceed proceeding proceeds processing proclaim productive productivity profound prohibit projection
+    prominent promising promotion prompt proof propaganda proportion proposal propose proposition
+    prospect prospective protection protein protocol provincial provision provoke psychiatric psychological
+    psychologist psychology publication publishing pump pupil purchase pure pursue pursuit
+    puzzle quota radar radical rail random rank rapid rapidly ratio
+    rational raw readily realistic realm rear reasonable reasoning reassure recall
+    recession recipient recognition reconstruction recover recovery recruit reduction referendum reform
+    refugee regard regardless regime regional register registration regulate regulation regulator
+    regulatory reinforce rejection relatively relevance relevant reliability relief relieve reluctant
+    rely remains remark remarkable remarkably remedy reminder removal render renew
+    renowned rental replacement reporting representative reproduce reputation requirement rescue resemble
+    reserve reside residence resident residential resignation resist resistance resolution resolve
+    resort restoration restore restraint restrict restriction retain retirement retreat retrieve
+    reveal revelation revenue reverse revision revival revive revolution revolutionary reward
+    rhythm ritual rival robust rocket rose rotate roughly rumour rural
+    sack sacred sacrifice sanction satellite satisfaction satisfied saving scale scandal
+    scattered scenario sceptical scheme scholar scholarship scope scrutiny seal sector
+    secure seek seemingly seldom select selection selective seminar senior sensitive
+    sentiment sequence session settle settlement settler severe sexuality shallow shame
+    shaped shed shelter shock shortage shrink signature significance significant significantly
+    silence simulate simulation skilled skip slide slight slogan slope smash
+    so-called soak soar solar sole solely somewhat sophisticated span spare
+    spark specialist species specification specify spectacular spectrum speculate sphere spill
+    sponsor spotlight squeeze stabilise stability stable stake stall standing statistical
+    status steadily steady steel steep stereotype stiff stimulate stimulus stock
+    storage straightforward strain strategic stream strengthen stretch strict strike striking
+    strip strive stroke structural struggle submission submit subscription subsequent subsequently
+    subsidy substantial substantially substitute substitution suburb succession successive successor sufficient
+    sufficiently suicide sum summit superior supervise supervision supervisor supplement supposedly
+    suppress surge surgeon surgery surplus surrounding surveillance survival survivor suspect
+    suspend suspension suspicious sustain sustainable sweep swing symbolic systematic tackle
+    tactic tap technological temple temporarily temporary tempt tendency tender tension
+    terminal terminate terms terrain territory testimony testing textbook theoretical therapy
+    thereby thesis threat threshold thrive timber tolerance tolerate toll tough
+    tournament toxic trace tragedy trail trait transaction transfer transform transformation
+    transit transition transmission transmit transparent transportation trap trauma treaty trial
+    trigger triumph trust tuition tunnel turnover twist ultimate ultimately uncertainty
+    unconscious undergo underlying undermine undertake unexpected unify unique universal universe
+    unknown unprecedented uphold urban urge usage utilise utility valid validity
+    vanish variable variation varied vary vast venture verdict verify vessel
+    via viable violate violation violence virtual visa visible vision visual
+    vital volume voluntary vulnerability vulnerable wage warehouse warming weaken wealth
+    wealthy weave weekly welfare whereas whereby whilst whom widely widen
+    widespread wildlife willing willingness wise withdraw witness workforce workplace workshop
+    worship worthwhile wound yield youngster zone
+    `,
+    /* 雅思固定话题的核心词（环境、教育、健康、就业、犯罪、城市……），再简单也标：124 个 */
+    `
+    academic addictive advantage advertisement advertising affect age approximately argument authority
+    automation benefit biodiversity career cause censorship climate community commute commuter
+    congestion consequence consumer consumerism contamination crime criminal cultural culture custom
+    cybercrime deforestation demographic deterrent device diet digital disadvantage disease drawback
+    economic economy ecosystem education educational employee employer employment endangered environment
+    environmental evidence extinction factor figure fluctuate fluctuation generation government graduate
+    health identity immigrant impact imprisonment increase individual influence issue juvenile
+    lifestyle media medical multicultural nutritious obese offender opinion overpopulation percentage
+    plateau policy pollutant pollution population poverty profession punishment qualification recycle
+    rehabilitation renewable responsibility rise salary sedentary sharply slightly slum society
+    solution subsidise sustainability tax taxation technology theft tourism tourist trade
+    tradition traditional transport treatment trend undergraduate unemployed unemployment urbanisation violent
+    vocational waste wellbeing workload
+    `,
+    /* 学术词表 AWL 里、难度在 B1 以上的词：322 个 */
+    `
+    abandoned abnormal abnormally academia academically access accommodation achievable achievement adaptability
+    adaptable adaptive adulthood aggregate alteration alternate alternatively ambiguity ambiguous analyse
+    analysis analytical anticipation append appendix appreciably appreciate approximate assignment assist
+    attach attainable attainment attitude authoritative automate aware category challenge channel
+    chapter chemical clause coherent commit communication compatible complex computerise concentrate
+    conceptual conclude conclusion conclusive concurrent confirm conform conformity consequent consist
+    constituent constrain constructive consume contact contradict contradictory contrast controversially convene
+    converse conversely convince cooperation coupled criteria crucially currency cycling debatable
+    decade deduce deduction define definite definition definitive demonstrably denote depress
+    despite detector deviate devoted dimensional discrete discriminate displacement disposable disproportionate
+    disproportionately distortion diversification diversify domesticate economical editor element energetic enormously
+    equate erode erosion erroneous estimated ethically ethnicity eventual eventually exhibition
+    expand export externality extraction facilities federation financial finite function global
+    grade highlight hypothesise hypothetical identifiable ignorant ignore illegal immigrate implicate
+    implicit inaccurate incidentally inclination incline incompatible inconceivable inconsistency inconsistent indefinite
+    indefinitely indicate indicative individuality inference infinite inhibition injure injured innovate
+    insecure insecurity instability instructive intelligence intrinsic invariably invest investigate investigative
+    involved irrational irreversible journal label layer legal legality legally legislate
+    legislator levy locate located location manipulative manual mediate mediation medium
+    mental mentality mentally methodical methodological migrant migrate negate neutrality norms
+    notwithstanding nuclear objectivity obtainable obvious obviously occupant occupational occur offset
+    optional orient overlap paradigm participate percent periodically persistence phenomena physically
+    precedence prediction predominant presumption previous previously primary principally prioritise promote
+    proportional proportionate publisher qualitative quotation quote randomly range reaction reactor
+    reconstruct redefine refine reject relaxation relaxed relaxing release reliable reliably
+    relocate relocation reluctance removed require resource resourceful respondent responsive restrain
+    restructure retention revealing reversal revise revolutionise rigid scheduled security shift
+    signify similarity similarly specifically statistic statistician statistics stressed stressful subordinate
+    subsidiary subsidised sufficiency summarise summary supplementary survive symbolise technical technically
+    technique tense theme theorist theory traditionally unaffected unattainable unaware unbiased
+    unconventional undeniable underestimate underlie unethical uniformly uniquely unparalleled unpredictable unreliable
+    unresolved unstable unstructured unsustainable validate variant version virtually visibility visualise
+    visually volunteer
+    `,
+    /* 其他常考词：牛津没收的高阶词，和少数很常用的 B1 词：375 个 */
+    `
+    abnormality abrupt abundant accord adjustable adolescence advantageous adversary aggravate agreement
+    ailment aim alleviate altitude amaze amenities ample anomaly anonymity antibiotic
+    appraise arbitration arouse ascend ascertain astonish atypical avert balance ban
+    basic bleak blur bolster boon bowel breadth brisk broaden campaign
+    caregiver carnival catalyst catastrophe census certify champion charge chiefly claim
+    climax collection colossal concerning congested contentious contraction corroborate counsel credential
+    creed crest crumble crusade crust cuisine culminate cumulative curb current
+    customary damage decay deceive deliver demanding demolish deplete deprivation destitution
+    deter detrimental devaluation development dialect difficulty diffuse digest dim diploma
+    directive discontinue discrepancy disparity dispel disseminate dissuade distraction distrust doubtful
+    downside downturn drastic durable duty dwell edge effective elder emergency
+    emit empathy endurance enduring engineering enlarge entail entertainment equal equity
+    eradicate essential ethos exacerbate excel exceptionally exchange exemplify exhaust existing
+    expectancy explore factual familiar fatigue feasible fellowship felony flawless flush
+    foresee formidable fuel fugitive fume galaxy gauge generator gloomy gradual
+    gridlock groundbreaking grounds growing guardian habitual hack hamper harmless hazardous
+    hazy heed hereditary hinder hurdle idle imbalance imitation immunity impeccable
+    impede impending impetus impractical inactive inclusive indict indispensable infirmary inheritance
+    intricate intrigue inventive juxtapose kin lack lag layoff leisure length
+    locality longevity loss malnutrition mammal markedly matrimony measure median metropolis
+    mid milestone misconduct mitigate module municipality murky myriad necessitate negligible
+    nitrogen nostalgia nourishment novelty nurture obsolete obstruct occasion offshore older
+    orthodox oscillate outdated outnumber outskirts outstrip overcrowded overfishing overtake overwhelmingly
+    oxide packed pact pandemic paradox particle pastoral payment pedestrian penalise
+    penetrate peril perilous periphery perk pervasive pharmaceutical picturesque pinpoint plague
+    planner plausible plentiful plight plummet practical preclude pressure prestige prevalent
+    pricey production proficiency profit progression progressively prolong prone property prosper
+    provisional prudent puberty qualify quantify rampant rare ratify rationale rebound
+    reconcile recreation recurrent redundant regeneration regularly relay remnant resent reservoir
+    reshape resilience reuse risk safeguard salvage sample sanitary scarce scarcely
+    scarcity scrap secrecy sensible shield shortcoming shortfall shuttle slumber slump
+    smog sober spacious speedy spending spike spur staff standard standpoint
+    starvation statute stipend streamlined strength sturdy subjective substantiate supersede supply
+    surface surpass surrogate susceptible swap sway swift syllabus synthetic tangible
+    tariff telescope tempo temptation tentative thrust tongue total trench trivial
+    trough turbulent tutor ubiquitous underscore uneven union unlikely unsafe unwilling
+    upside vaccine value various velocity versatile veto viability vocation volatile
+    wary watershed worsen wreck youth
+    `,
+  ]
+    .join(" ") // 把几段拼成一长串
+    .trim() // 去掉头尾的空白
+    .split(/\s+/), // 按空格和换行切开，变成一个个单词
+);
 
 /* FIXZ：文章单词的释义修正：{ "单词|词性|原释义": [词性, 更合适的释义] } */
 const FIXZ = {

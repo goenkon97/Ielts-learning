@@ -1,5 +1,11 @@
 /* 页面逻辑：所有按钮点了会发生什么、页面显示什么，都在这个文件里。
    setup() 里定义的变量和函数，最后 return 出去，index.html 里的模板才能用到。 */
+/* 去掉几张词表自带的"隐藏内容"。
+   JavaScript 里每个 { } 天生就带着 constructor 这类内置的名字，所以查 DICT["constructor"] 时，
+   拿到的不是"没有这个词"，而是一个内置函数，后面的代码就会报错（查 constructor 这个单词时会出问题）。
+   设成 null 以后，表里就只剩我们自己写的单词了。 */
+[DICT, FORM, NU, IPA, EX, XE, XP, CAT, DET].forEach((table) => Object.setPrototypeOf(table, null));
+
 const { createApp, ref, computed, watch } = Vue;
 createApp({
   setup() {
@@ -1511,17 +1517,32 @@ createApp({
     const KS = new Set(KEYI.syn),
       KL = new Set(KEYI.lk),
       KP = new Set(KEYI.ph);
-    /* ===== 重点单词（"重点"标签）=====
-       判定标准两条，满足其一就算重点：
-       ① 学术词表 AWL（Academic Word List，Coxhead 2000）：从学术文章里统计出来的 570 个高频词族，雅思阅读和写作最常考，
-          这里收了每个词族的全部变形（analyse / analysis / analytical …），美式 -ize 也自动补上英式 -ise；
-       ② 本站同义词里已经标为"重点"的那些组的主词（KEYI.syn 那批，比如 important、increase）。
-       IMPW 是一个 Set（集合），查一个词在不在里面非常快。 */
-    /* IMPW 这张表在 js/data/17-app-tables.js 里 */
-    SYN.forEach((r, i) => {
-      if (KS.has(i)) IMPW.add(String(r[0]).toLowerCase());
-    });
-    // isImp(词)：先直接查；查不到再还原成原形（lookup 会把 increased → increase）后再查
+    /* ===== 重点标签（"重"）=====
+       单词：看 IMPW 这张表（在 js/data/17-app-tables.js 里，怎么选出来的也写在那里）。
+       短语：看短语库、连接词库里本来就标为重点的那些。 */
+
+    // 表里只写了原形（habitat），页面上却会出现变形（habitats）。
+    // 这个函数把一个词可能的原形都列出来，例如 studies → [studies, study, studie]；猜错的也没关系，表里没有就不算
+    const possibleBases = (word) => {
+      const bases = [word];
+      if (FORM[word]) bases.push(FORM[word]); // 变形表里有现成答案的，比如 went → go
+      if (/ies$/.test(word)) bases.push(word.replace(/ies$/, "y")); // policies → policy
+      if (/ied$/.test(word)) bases.push(word.replace(/ied$/, "y")); // justified → justify
+      if (/es$/.test(word)) bases.push(word.replace(/es$/, "")); // approaches → approach
+      if (/ses$/.test(word)) bases.push(word.replace(/es$/, "is")); // hypotheses → hypothesis
+      if (/[^s]s$/.test(word)) bases.push(word.replace(/s$/, "")); // habitats → habitat（ss 结尾的不去，比如 access）
+      const ending = word.match(/^(.{2,})(ed|ing)$/); // 过去式和进行时
+      if (ending) {
+        const stem = ending[1]; // 去掉 ed / ing 剩下的部分
+        bases.push(stem, stem + "e"); // adopted → adopt；declining → decline
+        if (/([a-z])\1$/.test(stem)) bases.push(stem.slice(0, -1)); // banned → bann → ban
+      }
+      return bases;
+    };
+
+    // 例外：这几个是很简单的词，但去掉词尾后会碰巧变成重点词（amazing → amaze），所以单独排除
+    const NOT_IMPORTANT = new Set(["amazing", "amazed", "charming", "shocked", "shocking"]);
+
     /* 重点短语：短语库 PH 里标为"重点"的（KP）+ 连接词库 LK 里标为"重点"的（KL），存成小写，方便和标签上的文字比对 */
     let IMPP = null;
     const impP = () => {
@@ -1536,13 +1557,15 @@ createApp({
       }
       return IMPP;
     }; /* 第一次用到时才建（这时 KP 已经补完 ACL 那批了） */
+    // 这个词（或短语）是不是重点？页面上所有"重"标签都问它
     const isImp = (w) => {
       if (!w) return false;
-      const lw = String(w).toLowerCase().trim();
-      if (IMPW.has(lw) || impP().has(lw)) return true;
-      if (lw.includes(" ")) return false;
-      /* 多个词的短语只看短语表，不拿去还原原形 */ const r = lookup(lw);
-      return !!(r && IMPW.has(String(r[0]).toLowerCase()));
+      const text = String(w).toLowerCase().trim();
+      if (impP().has(text)) return true; // 重点短语、重点连接词
+      if (text.includes(" ")) return false; // 有空格 = 是短语，但不在重点短语表里
+      if (NOT_IMPORTANT.has(text)) return false;
+      // some：只要有一个可能的原形在表里，就算重点
+      return possibleBases(text).some((base) => IMPW.has(base));
     };
     /*ielts-key ACL picks*/ [
       "accept responsibility",
@@ -4220,7 +4243,7 @@ createApp({
       }
       // 同义词组
       if (!SYNIDX) {
-        SYNIDX = {};
+        SYNIDX = Object.create(null); // 建一张完全空白的表（不带内置的隐藏名字，原因见文件开头）
         SYN.forEach((g) => {
           [g[0]].concat(g[1].split(" · ")).forEach((x) => {
             (SYNIDX[x.toLowerCase()] = SYNIDX[x.toLowerCase()] || []).push(g);
@@ -4749,8 +4772,8 @@ createApp({
       if (r0) r0.forEach((i) => LOC.add(i));
     } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 313, t: "12-26 14:05" };
-    const onl = Vue.reactive({});
+    const VER = { n: 314, t: "12-26 14:50" };
+    const onl = Vue.reactive(Object.create(null)); // 完全空白的表，原因见文件开头
     const ONLK = "ielts_onl_v1";
     let onlC = {};
     try {
@@ -4765,7 +4788,7 @@ createApp({
         localStorage.setItem(ONLK, JSON.stringify(onlC));
       } catch (e) {}
     };
-    const onlZh = Vue.reactive({});
+    const onlZh = Vue.reactive(Object.create(null)); // 完全空白的表，原因见文件开头
     const ZHK = "ielts_onlzh_v1";
     let zhC = {};
     try {
@@ -4795,7 +4818,7 @@ createApp({
         } else onlZh[x] = "";
       }
     };
-    const onlSt = Vue.reactive({});
+    const onlSt = Vue.reactive(Object.create(null)); // 完全空白的表，原因见文件开头
     const onlErr = {};
     const jget = async (url) => {
       const ctl = new AbortController();
