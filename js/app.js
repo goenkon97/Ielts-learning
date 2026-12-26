@@ -64,6 +64,7 @@ createApp({
     // 不管成功、失败还是超时，结束时一定 -1（finally）。所以 net.n > 0 就等于"现在有后端请求还没回来"。
     // net 是 Vue.reactive 对象：数字一变，用到它的界面会自动更新。
     // /health 是页面打开时悄悄叫醒后端的预热请求，不让用户等，所以不计数。
+    // /page-state 是进出列表页时记位置用的，在背后悄悄做就行，用户不用等它，所以也不计数、不弹提示。
     const net = Vue.reactive({ n: 0 });
     const rawFetch = window.fetch.bind(window);
     window.fetch = function (u, o) {
@@ -72,7 +73,8 @@ createApp({
         API_BASE &&
         u.indexOf(API_BASE) === 0 &&
         u.indexOf("/health") < 0 &&
-        u.indexOf("/stats/") < 0;
+        u.indexOf("/stats/") < 0 &&
+        u.indexOf("/page-state") < 0;
       if (!mine) return rawFetch(u, o);
       net.n++;
       return rawFetch(u, o).finally(() => {
@@ -164,7 +166,7 @@ createApp({
         saveToken(d.token); // 存进 localStorage：刷新页面后还能用它恢复登录
         saveUser(authUser.value); // 用户资料也缓存一份：刷新后界面立刻显示已登录
         loadFavs(); // 登录成功后，取回这个账号的收藏
-        loadPlaces(); // 再取回三个列表页上次停在哪里
+        loadPlaceIfOpen(); // 如果人正好停在列表页，取回上次的位置
         verifyMsg.value =
           "后端验证通过，用户编号 #" + u.id + "。已拿到我们自己的 token 并保存，刷新页面会自动恢复登录。";
         loginOpen.value = false;
@@ -307,7 +309,7 @@ createApp({
             saveUser(me);
             verifyMsg.value = "已用保存的 token 自动恢复登录，用户编号 #" + u.id + "。";
             loadFavs();
-            loadPlaces(); // 取回三个列表页上次停在哪里
+            loadPlaceIfOpen(); // 如果人正好停在列表页，取回上次的位置
             return;
           }
           if (r.status === 401) {
@@ -4777,7 +4779,7 @@ createApp({
       if (r0) r0.forEach((i) => LOC.add(i));
     } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 316, t: "12-26 15:50" };
+    const VER = { n: 317, t: "12-26 16:05" };
     const onl = Vue.reactive(Object.create(null)); // 完全空白的表，原因见文件开头
     const ONLK = "ielts_onl_v1";
     let onlC = {};
@@ -5211,15 +5213,15 @@ createApp({
     /* ===== 记住"上次看到哪里" =====
        同义词（syn）、短语（phr）、连接词（link）三个列表页，各自记住"选的标签"和"第几页"，下次进来直接回到那里。
 
-         换标签 / 翻页
+         进入列表页 → 问后端：上次停在哪里？ GET /page-state
               ↓
-         记到 places 里，同时存一份在浏览器（没登录也能用，而且打开就有，不用等网络）
-              ↓  停手 0.6 秒后
-         存到后端 PUT /page-state/syn（换手机、换电脑登录也能接着看）
-              ↓  如果没存成功
-         离开这个页面、切走或关掉网页时，再补存一次
+         换标签 / 翻页 → 只记在浏览器里，不请求后端
+              ↓
+         离开列表页 → 告诉后端：这次停在哪里 PUT /page-state/syn
 
-       为什么等 0.6 秒：连着翻 10 页时，只存最后停下的那一页就够了，不用每页都请求一次后端。 */
+       所以每次进出最多各请求一次，中间怎么翻都不请求。
+       浏览器里存的那份有两个用处：没登录也能用；而且打开就有，不用等网络。
+       点进单词、短语详情再回来，不算离开，不会请求。 */
 
     // 每个模块的"标签"变量，和它有哪些标签、每个标签有几条。写成一张表，下面的代码三个模块就能共用
     const LISTS = {
@@ -5230,7 +5232,6 @@ createApp({
     const LIST_NAMES = Object.keys(LISTS); // ["syn", "phr", "link"]
     const DEFAULT_TAG = "全部";
     const PLACE_KEY = "ielts_places"; // 存在浏览器里时用的名字
-    const SAVE_DELAY = 600; // 停手多久后才存到后端，单位毫秒
 
     // 三个模块现在的位置。pageNo 从 0 开始数：0 = 第 1 页
     const places = Vue.reactive({
@@ -5239,11 +5240,11 @@ createApp({
       link: { tag: DEFAULT_TAG, pageNo: 0 },
     });
 
-    // 每个模块的保存进度：unsaved = 有改动还没存到后端；saving = 正在存；timer = 那个 0.6 秒的闹钟
+    // 每个模块的保存进度：unsaved = 有改动还没告诉后端；saving = 正在告诉后端
     const saveJobs = {
-      syn: { unsaved: false, saving: false, timer: 0 },
-      phr: { unsaved: false, saving: false, timer: 0 },
-      link: { unsaved: false, saving: false, timer: 0 },
+      syn: { unsaved: false, saving: false },
+      phr: { unsaved: false, saving: false },
+      link: { unsaved: false, saving: false },
     };
 
     // 把某个模块切换到指定的位置（恢复上次的位置、重置时用）
@@ -5272,35 +5273,31 @@ createApp({
     // 把某个模块的位置存到后端。isClosing = true 表示网页正要被关掉或切走
     const savePlace = async (name, isClosing) => {
       const job = saveJobs[name];
-      clearTimeout(job.timer); // 已经在存了，闹钟不用再响
-      if (!job.unsaved || !favOn || !authUser.value) return; // 没有改动，或者没登录：不用请求后端
+      if (!job.unsaved || !favOn || !authUser.value) return; // 没有改动，或者没登录：不用请求
       if (job.saving && !isClosing) return; // 上一次还没存完：等它存完，下面的循环会接着存新的
       job.saving = true;
       while (job.unsaved) {
-        job.unsaved = false; // 先标成"已存"；如果存的过程中又翻页了，它会重新变成 true，循环就再存一次
+        job.unsaved = false; // 先标成"已存"；如果存的过程中位置又变了，它会重新变成 true，循环就再存一次
         const response = await authFetch("/page-state/" + name, {
           method: "PUT",
           body: JSON.stringify({ tag: places[name].tag, pageNo: places[name].pageNo }),
           keepalive: true, // 告诉浏览器：就算网页关掉了，也把这次请求发完
         });
         if (!response || !response.ok) {
-          job.unsaved = true; // 没存成功，留着记号，下次翻页或离开时再补存
+          job.unsaved = true; // 没存成功，留着记号，下次离开页面时再补存
           break; // 不马上重试，免得断网时一直请求
         }
       }
       job.saving = false;
     };
 
-    // 用户换了标签或翻了页：记下来，并定一个 0.6 秒后保存的闹钟
+    // 用户换了标签或翻了页：只记在浏览器里，并做个记号，等离开页面时再告诉后端
     const rememberPlace = (name, tag, pageNo) => {
       if (places[name].tag === tag && places[name].pageNo === pageNo) return; // 没有变化
       places[name].tag = tag;
       places[name].pageNo = pageNo;
       savePlacesLocally();
-      const job = saveJobs[name];
-      job.unsaved = true;
-      clearTimeout(job.timer); // 上一个闹钟取消，重新计时：一直翻就一直往后推，停手了才存
-      job.timer = setTimeout(() => savePlace(name), SAVE_DELAY);
+      saveJobs[name].unsaved = true;
     };
 
     // 盯着三个模块各自的标签和页码。每个模块分开盯，所以换同义词的标签，不会影响短语和连接词的页码
@@ -5327,28 +5324,32 @@ createApp({
       });
     });
 
-    // 重置：回到"全部、第 1 页"，也马上存起来
+    // 重置：回到"全部、第 1 页"。和翻页一样，离开页面时才告诉后端
     const resetPlace = (name) => {
       showPlace(name, DEFAULT_TAG, 0);
       savePlacesLocally();
       saveJobs[name].unsaved = true;
-      savePlace(name);
     };
     // 已经是"全部、第 1 页"了，重置按钮就变灰，不用点
     const isPlaceDefault = (name) => LISTS[name].tag.value === DEFAULT_TAG && pgs.value[name] === 0;
 
-    // 登录后，从后端取回三个模块上次的位置（以后端的为准，因为可能刚在别的设备上看过）
-    const loadPlaces = async () => {
-      if (!favOn || !authUser.value) return;
+    // 进入某个列表页时，问后端上次停在哪里（以后端的为准，因为可能刚在别的设备上看过）
+    const loadPlace = async (name) => {
+      const job = saveJobs[name];
+      if (!favOn || !authUser.value) return; // 没登录：用浏览器里存的那份就行
+      if (job.unsaved || job.saving) return; // 这边还有没存完的改动，说明这边的才是最新的，不用问
       const response = await authFetch("/page-state");
       if (!authUser.value || !response || !response.ok) return; // 取不到就用浏览器里存的那份，不打扰用户
       const rows = await response.json(); // 例如 [{ module: "syn", tag: "重点", pageNo: 4 }]
-      rows.forEach((row) => {
-        // 等后端回复的这一会儿，用户可能已经自己翻页了，那就听用户的，不要把他拉回去
-        if (!LISTS[row.module] || saveJobs[row.module].unsaved || saveJobs[row.module].saving) return;
-        showPlace(row.module, row.tag, row.pageNo);
-      });
+      const row = rows.find((item) => item.module === name);
+      // 等后端回复的这一会儿，用户可能已经自己翻页了，那就听用户的，不要把他拉回去
+      if (!row || job.unsaved || job.saving) return;
+      showPlace(name, row.tag, row.pageNo);
       savePlacesLocally();
+    };
+    // 刚登录好（或刚打开网站恢复登录）时用：人正好停在某个列表页，才需要问
+    const loadPlaceIfOpen = () => {
+      if (LISTS[view.value]) loadPlace(view.value);
     };
 
     // 打开网站时，先用浏览器里存的那份，马上就能显示，不用等后端
@@ -5359,11 +5360,18 @@ createApp({
       });
     } catch (e) {} // 存的内容坏了就当没有
 
-    // 离开某个列表页：还没存的马上存，不等 0.6 秒
+    // 切换页面时：离开列表页就存，进入列表页就问
+    const isDetailPage = (name) => name === "detail" || name === "pdet"; // 单词详情、短语详情
     watch(view, (newView, oldView) => {
-      if (LISTS[oldView]) savePlace(oldView);
+      if (isDetailPage(newView)) return; // 只是点进详情看看，不算离开
+      // 离开：把有改动的都存掉。三个都看一遍，是因为可能从"列表 → 详情"再直接去了首页
+      LIST_NAMES.forEach((name) => {
+        if (name !== newView) savePlace(name);
+      });
+      // 进入：从详情返回的不算，位置还在，不用问
+      if (LISTS[newView] && !isDetailPage(oldView)) loadPlace(newView);
     });
-    // 切到别的 App、别的标签页，或者关掉网页：把三个模块没存的都补存
+    // 切到别的 App、别的标签页，或者关掉网页：这也算离开，把有改动的存掉
     const saveAllPlaces = () => LIST_NAMES.forEach((name) => savePlace(name, true));
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") saveAllPlaces();
