@@ -164,6 +164,7 @@ createApp({
         saveToken(d.token); // 存进 localStorage：刷新页面后还能用它恢复登录
         saveUser(authUser.value); // 用户资料也缓存一份：刷新后界面立刻显示已登录
         loadFavs(); // 登录成功后，取回这个账号的收藏
+        loadPlaces(); // 再取回三个列表页上次停在哪里
         verifyMsg.value =
           "后端验证通过，用户编号 #" + u.id + "。已拿到我们自己的 token 并保存，刷新页面会自动恢复登录。";
         loginOpen.value = false;
@@ -306,6 +307,7 @@ createApp({
             saveUser(me);
             verifyMsg.value = "已用保存的 token 自动恢复登录，用户编号 #" + u.id + "。";
             loadFavs();
+            loadPlaces(); // 取回三个列表页上次停在哪里
             return;
           }
           if (r.status === 401) {
@@ -1694,8 +1696,11 @@ createApp({
     });
     const cat = ref("全部");
     watch([cat, q], () => {
-      tip.value = null;
-      window.scrollTo({ top: 0 });
+      // 只有人就在同义词页时才滚回顶部；不加这个判断，打开网站恢复标签时会把别的页面也滚上去
+      if (view.value === "syn") {
+        tip.value = null;
+        window.scrollTo({ top: 0 });
+      }
     });
     const pgs = ref({ syn: 0, phr: 0, link: 0, irr: 0 });
     /* 各列表当前第几页（从 0 开始）；irr = 不规则动词表 */ const pgOf = (r) =>
@@ -4772,7 +4777,7 @@ createApp({
       if (r0) r0.forEach((i) => LOC.add(i));
     } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 315, t: "12-26 15:00" };
+    const VER = { n: 316, t: "12-26 15:50" };
     const onl = Vue.reactive(Object.create(null)); // 完全空白的表，原因见文件开头
     const ONLK = "ielts_onl_v1";
     let onlC = {};
@@ -5202,15 +5207,177 @@ createApp({
         window.scrollTo({ top: 0 });
       }
     });
-    watch([cat, q, pcat, lcat], () => {
-      pgs.value = { syn: 0, phr: 0, link: 0, irr: pgs.value.irr };
+
+    /* ===== 记住"上次看到哪里" =====
+       同义词（syn）、短语（phr）、连接词（link）三个列表页，各自记住"选的标签"和"第几页"，下次进来直接回到那里。
+
+         换标签 / 翻页
+              ↓
+         记到 places 里，同时存一份在浏览器（没登录也能用，而且打开就有，不用等网络）
+              ↓  停手 0.6 秒后
+         存到后端 PUT /page-state/syn（换手机、换电脑登录也能接着看）
+              ↓  如果没存成功
+         离开这个页面、切走或关掉网页时，再补存一次
+
+       为什么等 0.6 秒：连着翻 10 页时，只存最后停下的那一页就够了，不用每页都请求一次后端。 */
+
+    // 每个模块的"标签"变量，和它有哪些标签、每个标签有几条。写成一张表，下面的代码三个模块就能共用
+    const LISTS = {
+      syn: { tag: cat, tags: CATS, counts: catN },
+      phr: { tag: pcat, tags: PCATS, counts: pcatN },
+      link: { tag: lcat, tags: LCATS, counts: lcatN },
+    };
+    const LIST_NAMES = Object.keys(LISTS); // ["syn", "phr", "link"]
+    const DEFAULT_TAG = "全部";
+    const PLACE_KEY = "ielts_places"; // 存在浏览器里时用的名字
+    const SAVE_DELAY = 600; // 停手多久后才存到后端，单位毫秒
+
+    // 三个模块现在的位置。pageNo 从 0 开始数：0 = 第 1 页
+    const places = Vue.reactive({
+      syn: { tag: DEFAULT_TAG, pageNo: 0 },
+      phr: { tag: DEFAULT_TAG, pageNo: 0 },
+      link: { tag: DEFAULT_TAG, pageNo: 0 },
     });
+
+    // 每个模块的保存进度：unsaved = 有改动还没存到后端；saving = 正在存；timer = 那个 0.6 秒的闹钟
+    const saveJobs = {
+      syn: { unsaved: false, saving: false, timer: 0 },
+      phr: { unsaved: false, saving: false, timer: 0 },
+      link: { unsaved: false, saving: false, timer: 0 },
+    };
+
+    // 把某个模块切换到指定的位置（恢复上次的位置、重置时用）
+    const showPlace = (name, tag, pageNo) => {
+      const list = LISTS[name];
+      // 标签可能已经不存在了（以后词库改了分类名），那就退回"全部、第 1 页"
+      const isKnownTag = list.tags.includes(tag);
+      const safeTag = isKnownTag ? tag : DEFAULT_TAG;
+      // 页码也可能超出范围（词变少了），最多停在最后一页
+      const lastPage = Math.max(0, Math.ceil(list.counts[safeTag] / 10) - 1);
+      const safePage = isKnownTag && Number.isInteger(pageNo) ? Math.min(Math.max(0, pageNo), lastPage) : 0;
+      // 先写 places，再改页面上的变量：下面的 watch 看到两边一样，就知道这不是用户在操作，不会重复保存
+      places[name].tag = safeTag;
+      places[name].pageNo = safePage;
+      list.tag.value = safeTag;
+      pgs.value[name] = safePage;
+    };
+
+    // 存一份到浏览器。放在 try 里：无痕模式下浏览器可能不让存，存不了就算了，不影响使用
+    const savePlacesLocally = () => {
+      try {
+        localStorage.setItem(PLACE_KEY, JSON.stringify(places));
+      } catch (e) {}
+    };
+
+    // 把某个模块的位置存到后端。isClosing = true 表示网页正要被关掉或切走
+    const savePlace = async (name, isClosing) => {
+      const job = saveJobs[name];
+      clearTimeout(job.timer); // 已经在存了，闹钟不用再响
+      if (!job.unsaved || !favOn || !authUser.value) return; // 没有改动，或者没登录：不用请求后端
+      if (job.saving && !isClosing) return; // 上一次还没存完：等它存完，下面的循环会接着存新的
+      job.saving = true;
+      while (job.unsaved) {
+        job.unsaved = false; // 先标成"已存"；如果存的过程中又翻页了，它会重新变成 true，循环就再存一次
+        const response = await authFetch("/page-state/" + name, {
+          method: "PUT",
+          body: JSON.stringify({ tag: places[name].tag, pageNo: places[name].pageNo }),
+          keepalive: true, // 告诉浏览器：就算网页关掉了，也把这次请求发完
+        });
+        if (!response || !response.ok) {
+          job.unsaved = true; // 没存成功，留着记号，下次翻页或离开时再补存
+          break; // 不马上重试，免得断网时一直请求
+        }
+      }
+      job.saving = false;
+    };
+
+    // 用户换了标签或翻了页：记下来，并定一个 0.6 秒后保存的闹钟
+    const rememberPlace = (name, tag, pageNo) => {
+      if (places[name].tag === tag && places[name].pageNo === pageNo) return; // 没有变化
+      places[name].tag = tag;
+      places[name].pageNo = pageNo;
+      savePlacesLocally();
+      const job = saveJobs[name];
+      job.unsaved = true;
+      clearTimeout(job.timer); // 上一个闹钟取消，重新计时：一直翻就一直往后推，停手了才存
+      job.timer = setTimeout(() => savePlace(name), SAVE_DELAY);
+    };
+
+    // 盯着三个模块各自的标签和页码。每个模块分开盯，所以换同义词的标签，不会影响短语和连接词的页码
+    LIST_NAMES.forEach((name) => {
+      // 换了标签：从第 1 页开始看
+      watch(LISTS[name].tag, (tag) => {
+        if (tag === places[name].tag) return; // 是 showPlace 改的，不是用户点的
+        pgs.value[name] = 0;
+        rememberPlace(name, tag, 0);
+      });
+      // 翻了页。正在搜索时不记：搜索结果的第 3 页，和标签的第 3 页不是一回事
+      watch(
+        () => pgs.value[name],
+        (pageNo) => {
+          if (!q.value) rememberPlace(name, LISTS[name].tag.value, pageNo);
+        },
+      );
+    });
+
+    // 搜索框：输入文字后从搜索结果的第 1 页看起；清空后回到搜索之前的那一页
+    watch(q, (text) => {
+      LIST_NAMES.forEach((name) => {
+        pgs.value[name] = text ? 0 : places[name].pageNo;
+      });
+    });
+
+    // 重置：回到"全部、第 1 页"，也马上存起来
+    const resetPlace = (name) => {
+      showPlace(name, DEFAULT_TAG, 0);
+      savePlacesLocally();
+      saveJobs[name].unsaved = true;
+      savePlace(name);
+    };
+    // 已经是"全部、第 1 页"了，重置按钮就变灰，不用点
+    const isPlaceDefault = (name) => LISTS[name].tag.value === DEFAULT_TAG && pgs.value[name] === 0;
+
+    // 登录后，从后端取回三个模块上次的位置（以后端的为准，因为可能刚在别的设备上看过）
+    const loadPlaces = async () => {
+      if (!favOn || !authUser.value) return;
+      const response = await authFetch("/page-state");
+      if (!authUser.value || !response || !response.ok) return; // 取不到就用浏览器里存的那份，不打扰用户
+      const rows = await response.json(); // 例如 [{ module: "syn", tag: "重点", pageNo: 4 }]
+      rows.forEach((row) => {
+        // 等后端回复的这一会儿，用户可能已经自己翻页了，那就听用户的，不要把他拉回去
+        if (!LISTS[row.module] || saveJobs[row.module].unsaved || saveJobs[row.module].saving) return;
+        showPlace(row.module, row.tag, row.pageNo);
+      });
+      savePlacesLocally();
+    };
+
+    // 打开网站时，先用浏览器里存的那份，马上就能显示，不用等后端
+    try {
+      const saved = JSON.parse(localStorage.getItem(PLACE_KEY) || "{}");
+      LIST_NAMES.forEach((name) => {
+        if (saved[name]) showPlace(name, saved[name].tag, saved[name].pageNo);
+      });
+    } catch (e) {} // 存的内容坏了就当没有
+
+    // 离开某个列表页：还没存的马上存，不等 0.6 秒
+    watch(view, (newView, oldView) => {
+      if (LISTS[oldView]) savePlace(oldView);
+    });
+    // 切到别的 App、别的标签页，或者关掉网页：把三个模块没存的都补存
+    const saveAllPlaces = () => LIST_NAMES.forEach((name) => savePlace(name, true));
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") saveAllPlaces();
+    });
+    window.addEventListener("pagehide", saveAllPlaces);
+
     watch([irq, irc, irp], () => {
       pgs.value.irr = 0;
     }); // 不规则动词：换了搜索词或筛选条件，回到第 1 页
     watch(
       pgs,
       () => {
+        // 只在有页码的这几个页面里才滚回顶部（gram 里有不规则动词表）
+        if (!LISTS[view.value] && view.value !== "gram") return;
         tip.value = null;
         window.scrollTo({ top: 0 });
       },
@@ -5445,6 +5612,8 @@ createApp({
       pkClear,
       exCh,
       pgs,
+      resetPlace,
+      isPlaceDefault,
       pgOf,
       listAll,
       plistAll,

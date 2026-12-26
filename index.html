@@ -406,18 +406,33 @@
             </button>
             <span>{{ listAll.length }} 组</span>
           </div>
-          <div class="pager" v-if="listAll.length > 10">
-            <button :disabled="pgs.syn === 0" @click="pgs.syn--" aria-label="上一页">‹</button>
-            <select :value="pgs.syn" @change="pgs.syn = +$event.target.value">
-              <option v-for="n in Math.ceil(listAll.length / 10)" :value="n - 1" :key="n">
-                {{ n }} / {{ Math.ceil(listAll.length / 10) }}
-              </option>
-            </select>
+          <!-- 右边：翻页 + 重置。标签和页码会自动记住（js/app.js 里搜"上次看到哪里"），重置 = 回到"全部、第 1 页" -->
+          <div class="pager">
+            <template v-if="listAll.length > 10">
+              <button :disabled="pgs.syn === 0" @click="pgs.syn--" aria-label="上一页">‹</button>
+              <select :value="pgs.syn" @change="pgs.syn = +$event.target.value">
+                <option v-for="n in Math.ceil(listAll.length / 10)" :value="n - 1" :key="n">
+                  {{ n }} / {{ Math.ceil(listAll.length / 10) }}
+                </option>
+              </select>
+              <button
+                :disabled="pgs.syn >= Math.ceil(listAll.length / 10) - 1"
+                @click="pgs.syn++"
+                aria-label="下一页"
+              >›</button>
+            </template>
             <button
-              :disabled="pgs.syn >= Math.ceil(listAll.length / 10) - 1"
-              @click="pgs.syn++"
-              aria-label="下一页"
-            >›</button>
+              class="pgreset"
+              type="button"
+              :disabled="isPlaceDefault('syn')"
+              @click="resetPlace('syn')"
+              aria-label="重置标签和页码"
+              title="重置标签和页码"
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5" />
+              </svg>
+            </button>
           </div>
         </div>
       </div>
@@ -1289,18 +1304,33 @@
             </button>
             <span>{{ plistAll.length }} 条</span>
           </div>
-          <div class="pager" v-if="plistAll.length > 10">
-            <button :disabled="pgs.phr === 0" @click="pgs.phr--" aria-label="上一页">‹</button>
-            <select :value="pgs.phr" @change="pgs.phr = +$event.target.value">
-              <option v-for="n in Math.ceil(plistAll.length / 10)" :value="n - 1" :key="n">
-                {{ n }} / {{ Math.ceil(plistAll.length / 10) }}
-              </option>
-            </select>
+          <!-- 右边：翻页 + 重置。标签和页码会自动记住（js/app.js 里搜"上次看到哪里"），重置 = 回到"全部、第 1 页" -->
+          <div class="pager">
+            <template v-if="plistAll.length > 10">
+              <button :disabled="pgs.phr === 0" @click="pgs.phr--" aria-label="上一页">‹</button>
+              <select :value="pgs.phr" @change="pgs.phr = +$event.target.value">
+                <option v-for="n in Math.ceil(plistAll.length / 10)" :value="n - 1" :key="n">
+                  {{ n }} / {{ Math.ceil(plistAll.length / 10) }}
+                </option>
+              </select>
+              <button
+                :disabled="pgs.phr >= Math.ceil(plistAll.length / 10) - 1"
+                @click="pgs.phr++"
+                aria-label="下一页"
+              >›</button>
+            </template>
             <button
-              :disabled="pgs.phr >= Math.ceil(plistAll.length / 10) - 1"
-              @click="pgs.phr++"
-              aria-label="下一页"
-            >›</button>
+              class="pgreset"
+              type="button"
+              :disabled="isPlaceDefault('phr')"
+              @click="resetPlace('phr')"
+              aria-label="重置标签和页码"
+              title="重置标签和页码"
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5" />
+              </svg>
+            </button>
           </div>
         </div>
       </div>
@@ -1760,18 +1790,33 @@
             </button>
             <span>{{ llistAll.length }} 条</span>
           </div>
-          <div class="pager" v-if="llistAll.length > 10">
-            <button :disabled="pgs.link === 0" @click="pgs.link--" aria-label="上一页">‹</button>
-            <select :value="pgs.link" @change="pgs.link = +$event.target.value">
-              <option v-for="n in Math.ceil(llistAll.length / 10)" :value="n - 1" :key="n">
-                {{ n }} / {{ Math.ceil(llistAll.length / 10) }}
-              </option>
-            </select>
+          <!-- 右边：翻页 + 重置。标签和页码会自动记住（js/app.js 里搜"上次看到哪里"），重置 = 回到"全部、第 1 页" -->
+          <div class="pager">
+            <template v-if="llistAll.length > 10">
+              <button :disabled="pgs.link === 0" @click="pgs.link--" aria-label="上一页">‹</button>
+              <select :value="pgs.link" @change="pgs.link = +$event.target.value">
+                <option v-for="n in Math.ceil(llistAll.length / 10)" :value="n - 1" :key="n">
+                  {{ n }} / {{ Math.ceil(llistAll.length / 10) }}
+                </option>
+              </select>
+              <button
+                :disabled="pgs.link >= Math.ceil(llistAll.length / 10) - 1"
+                @click="pgs.link++"
+                aria-label="下一页"
+              >›</button>
+            </template>
             <button
-              :disabled="pgs.link >= Math.ceil(llistAll.length / 10) - 1"
-              @click="pgs.link++"
-              aria-label="下一页"
-            >›</button>
+              class="pgreset"
+              type="button"
+              :disabled="isPlaceDefault('link')"
+              @click="resetPlace('link')"
+              aria-label="重置标签和页码"
+              title="重置标签和页码"
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5" />
+              </svg>
+            </button>
           </div>
         </div>
       </div>

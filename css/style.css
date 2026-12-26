@@ -2191,6 +2191,13 @@ article p {
   cursor: pointer;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
+/* 重置按钮：和翻页按钮同一个样子，只是里面放的是图标，让它居中 */
+.pager .pgreset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
 .pager button:disabled {
   opacity: 0.35;
   cursor: default;
@@ -3204,6 +3211,18 @@ header {
 }
 .cf-t.on i {
   opacity: 1;
+}
+/* 右边多了重置按钮，手机上地方变窄：标签名太长时让它自己缩短、显示省略号，不要压到页码上 */
+.rl .cf-t {
+  flex: 0 1 auto; /* 放不下时允许变窄 */
+  min-width: 0;
+}
+.rl .cf-t b {
+  min-width: 0;
+}
+.rl > span {
+  flex: none; /* "1793 条"保持完整，不换行 */
+  white-space: nowrap;
 }
 .rl > span {
   color: #a77a22;
