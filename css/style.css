@@ -4079,36 +4079,25 @@ html.skin-ox .netspin {
   min-width: 0;
   width: auto;
 }
-/* 循环播放按钮：单词左边的小圆钮。平时只有细线描边，正在循环时变成实心，一眼能看出是哪个词在响 */
-.fvloop {
+/* 收藏本、复习本的循环播放按钮。
+   颜色、形状、跳动的小柱子都直接用全站通用的 .play，这里不另外配色，以后改 .play，所有播放按钮会一起变。
+   这里只改两件事：位置和大小。 */
+.play.fvloop {
+  position: relative; /* .play 原本固定在卡片右上角，这里改成跟着单词正常排队 */
+  top: auto;
+  right: auto;
   flex: none; /* 单词再长也不会把按钮挤扁 */
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 28px; /* 和详情里例句的播放按钮一样大 */
+  height: 28px;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: none;
-  color: var(--blue);
-  cursor: pointer;
+  font-size: 11px;
   -webkit-tap-highlight-color: transparent;
 }
-.fvloop.on {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: var(--card);
-}
-/* 书卷皮肤：平时金边 + 藏青三角，循环时藏青底 + 金色方块，和 Learned 按钮同一套配色 */
-html.skin-ox .fvloop {
-  border-color: var(--ox-gold-d);
-  color: var(--ox-navy);
-}
-html.skin-ox .fvloop.on {
-  background: var(--ox-navy);
-  border-color: var(--ox-navy);
-  color: var(--ox-gold);
+/* 按钮看起来是 28px，但在四周各多留 8px 看不见的范围，手指点偏一点也算点到 */
+.play.fvloop::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
 }
 /* 首页顶栏右边多了复习本图标，手机上地方不够：把版本号后面的更新时间收起来，留出位置显示用户人数 */
 @media (max-width: 480px) {

@@ -1014,20 +1014,19 @@
           <div class="fvr" role="button" tabindex="0" @click="openFav(f)" @keydown.enter.self="openFav(f)">
             <!-- 循环播放按钮：点一下就一直重复念这个词，再点一下停。
                  @click.stop：点按钮时不要顺带触发外层"打开详情"。
-                 loopWord 是正在循环的那个词（在 js/app.js 里），和这一行的词相同，就显示"停止"的样子。 -->
+                 loopWord 是正在循环的那个词（在 js/app.js 里），和这一行的词相同，就显示"正在播"的样子。
+                 样子用的是全站通用的 play 样式（详情里例句的播放按钮也是它），fvloop 只负责摆放位置。 -->
             <button
-              class="fvloop"
+              class="play fvloop"
               type="button"
               :class="{ on: loopWord === f.key }"
               @click.stop="toggleLoop(f.key)"
               :aria-label="loopWord === f.key ? '停止循环播放' : '循环播放'"
               :title="loopWord === f.key ? '停止循环播放' : '循环播放'"
             >
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
-                <!-- 正在播：方块（停止）；没在播：三角形（播放） -->
-                <path v-if="loopWord === f.key" d="M7 7h10v10H7z" />
-                <path v-else d="M8 5v14l11-7z" />
-              </svg>
+              <!-- 正在播：三根跳动的小柱子；没在播：▶。和详情里例句的播放按钮一样 -->
+              <span class="eq" v-if="loopWord === f.key"><i></i><i></i><i></i></span>
+              <template v-else>▶</template>
             </button>
             <span class="fvm">
               <span class="fvt">
@@ -1149,17 +1148,16 @@
 
             <!-- 循环播放：和收藏本是同一个按钮、同一套逻辑 -->
             <button
-              class="fvloop"
+              class="play fvloop"
               type="button"
               :class="{ on: loopWord === item.key }"
               @click="toggleLoop(item.key)"
               :aria-label="loopWord === item.key ? '停止循环播放' : '循环播放'"
               :title="loopWord === item.key ? '停止循环播放' : '循环播放'"
             >
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
-                <path v-if="loopWord === item.key" d="M7 7h10v10H7z" />
-                <path v-else d="M8 5v14l11-7z" />
-              </svg>
+              <!-- 正在播：三根跳动的小柱子；没在播：▶。和详情里例句的播放按钮一样 -->
+              <span class="eq" v-if="loopWord === item.key"><i></i><i></i><i></i></span>
+              <template v-else>▶</template>
             </button>
 
             <!-- 意思：一开始是藏起来的，点一下显示，再点一下又藏起来 -->
