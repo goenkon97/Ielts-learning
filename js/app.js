@@ -4779,7 +4779,7 @@ createApp({
       if (r0) r0.forEach((i) => LOC.add(i));
     } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 317, t: "12-26 16:05" };
+    const VER = { n: 318, t: "12-26 16:15" };
     const onl = Vue.reactive(Object.create(null)); // 完全空白的表，原因见文件开头
     const ONLK = "ielts_onl_v1";
     let onlC = {};
@@ -5213,15 +5213,14 @@ createApp({
     /* ===== 记住"上次看到哪里" =====
        同义词（syn）、短语（phr）、连接词（link）三个列表页，各自记住"选的标签"和"第几页"，下次进来直接回到那里。
 
-         进入列表页 → 问后端：上次停在哪里？ GET /page-state
+         进入列表页 → 刷新：问后端上次停在哪里 GET /page-state
               ↓
-         换标签 / 翻页 → 只记在浏览器里，不请求后端
+         换标签、翻页、重置 → 只在网页里变，不请求后端
               ↓
-         离开列表页 → 告诉后端：这次停在哪里 PUT /page-state/syn
+         离开列表页 → 保存：告诉后端这次停在哪里 PUT /page-state/syn
 
-       所以每次进出最多各请求一次，中间怎么翻都不请求。
-       浏览器里存的那份有两个用处：没登录也能用；而且打开就有，不用等网络。
-       点进单词、短语详情再回来，不算离开，不会请求。 */
+       规则就这两条：离开就保存，进入就刷新。去哪个页面都一样，点进单词详情也算离开。
+       浏览器里也存一份，有两个用处：没登录也能用；而且一进来就有，不用等网络。 */
 
     // 每个模块的"标签"变量，和它有哪些标签、每个标签有几条。写成一张表，下面的代码三个模块就能共用
     const LISTS = {
@@ -5239,13 +5238,6 @@ createApp({
       phr: { tag: DEFAULT_TAG, pageNo: 0 },
       link: { tag: DEFAULT_TAG, pageNo: 0 },
     });
-
-    // 每个模块的保存进度：unsaved = 有改动还没告诉后端；saving = 正在告诉后端
-    const saveJobs = {
-      syn: { unsaved: false, saving: false },
-      phr: { unsaved: false, saving: false },
-      link: { unsaved: false, saving: false },
-    };
 
     // 把某个模块切换到指定的位置（恢复上次的位置、重置时用）
     const showPlace = (name, tag, pageNo) => {
@@ -5270,34 +5262,29 @@ createApp({
       } catch (e) {}
     };
 
-    // 把某个模块的位置存到后端。isClosing = true 表示网页正要被关掉或切走
-    const savePlace = async (name, isClosing) => {
-      const job = saveJobs[name];
-      if (!job.unsaved || !favOn || !authUser.value) return; // 没有改动，或者没登录：不用请求
-      if (job.saving && !isClosing) return; // 上一次还没存完：等它存完，下面的循环会接着存新的
-      job.saving = true;
-      while (job.unsaved) {
-        job.unsaved = false; // 先标成"已存"；如果存的过程中位置又变了，它会重新变成 true，循环就再存一次
-        const response = await authFetch("/page-state/" + name, {
-          method: "PUT",
-          body: JSON.stringify({ tag: places[name].tag, pageNo: places[name].pageNo }),
-          keepalive: true, // 告诉浏览器：就算网页关掉了，也把这次请求发完
-        });
-        if (!response || !response.ok) {
-          job.unsaved = true; // 没存成功，留着记号，下次离开页面时再补存
-          break; // 不马上重试，免得断网时一直请求
-        }
-      }
-      job.saving = false;
+    // 每个模块最近一次保存的结果：完成后是 true（存成功了）或 false（没存成功）。进入页面时要先等它
+    const lastSave = {
+      syn: Promise.resolve(true),
+      phr: Promise.resolve(true),
+      link: Promise.resolve(true),
     };
 
-    // 用户换了标签或翻了页：只记在浏览器里，并做个记号，等离开页面时再告诉后端
+    // 离开时：把某个模块的位置存到后端
+    const savePlace = (name) => {
+      if (!favOn || !authUser.value) return; // 没登录：只存在浏览器里
+      lastSave[name] = authFetch("/page-state/" + name, {
+        method: "PUT",
+        body: JSON.stringify({ tag: places[name].tag, pageNo: places[name].pageNo }),
+        keepalive: true, // 告诉浏览器：就算网页关掉了，也把这次请求发完
+      }).then((response) => Boolean(response && response.ok));
+    };
+
+    // 用户换了标签或翻了页：只记在网页和浏览器里，等离开页面时再告诉后端
     const rememberPlace = (name, tag, pageNo) => {
       if (places[name].tag === tag && places[name].pageNo === pageNo) return; // 没有变化
       places[name].tag = tag;
       places[name].pageNo = pageNo;
       savePlacesLocally();
-      saveJobs[name].unsaved = true;
     };
 
     // 盯着三个模块各自的标签和页码。每个模块分开盯，所以换同义词的标签，不会影响短语和连接词的页码
@@ -5328,22 +5315,23 @@ createApp({
     const resetPlace = (name) => {
       showPlace(name, DEFAULT_TAG, 0);
       savePlacesLocally();
-      saveJobs[name].unsaved = true;
     };
     // 已经是"全部、第 1 页"了，重置按钮就变灰，不用点
     const isPlaceDefault = (name) => LISTS[name].tag.value === DEFAULT_TAG && pgs.value[name] === 0;
 
-    // 进入某个列表页时，问后端上次停在哪里（以后端的为准，因为可能刚在别的设备上看过）
+    // 进入时：问后端上次停在哪里（以后端的为准，因为可能刚在别的设备上看过）
     const loadPlace = async (name) => {
-      const job = saveJobs[name];
-      if (!favOn || !authUser.value) return; // 没登录：用浏览器里存的那份就行
-      if (job.unsaved || job.saving) return; // 这边还有没存完的改动，说明这边的才是最新的，不用问
+      if (!favOn || !authUser.value) return; // 没登录：用浏览器里存的那份
+      // 刚离开又马上回来时，上一次保存可能还在路上。等它到了再问，不然问到的是旧位置。
+      // 如果那次没存成功，后端的就是旧的，保持现在的位置不动
+      if (!(await lastSave[name])) return;
+      const before = places[name].tag + places[name].pageNo; // 记下发问那一刻的位置
       const response = await authFetch("/page-state");
-      if (!authUser.value || !response || !response.ok) return; // 取不到就用浏览器里存的那份，不打扰用户
+      if (!authUser.value || !response || !response.ok) return; // 问不到就保持现在的样子
       const rows = await response.json(); // 例如 [{ module: "syn", tag: "重点", pageNo: 4 }]
       const row = rows.find((item) => item.module === name);
-      // 等后端回复的这一会儿，用户可能已经自己翻页了，那就听用户的，不要把他拉回去
-      if (!row || job.unsaved || job.saving) return;
+      // 等回复的这一会儿，用户已经自己翻页了，就不要把他拉回去
+      if (!row || before !== places[name].tag + places[name].pageNo) return;
       showPlace(name, row.tag, row.pageNo);
       savePlacesLocally();
     };
@@ -5360,23 +5348,18 @@ createApp({
       });
     } catch (e) {} // 存的内容坏了就当没有
 
-    // 切换页面时：离开列表页就存，进入列表页就问
-    const isDetailPage = (name) => name === "detail" || name === "pdet"; // 单词详情、短语详情
+    // 切换页面时：离开的是列表页就保存，进入的是列表页就刷新
     watch(view, (newView, oldView) => {
-      if (isDetailPage(newView)) return; // 只是点进详情看看，不算离开
-      // 离开：把有改动的都存掉。三个都看一遍，是因为可能从"列表 → 详情"再直接去了首页
-      LIST_NAMES.forEach((name) => {
-        if (name !== newView) savePlace(name);
-      });
-      // 进入：从详情返回的不算，位置还在，不用问
-      if (LISTS[newView] && !isDetailPage(oldView)) loadPlace(newView);
+      if (LISTS[oldView]) savePlace(oldView);
+      if (LISTS[newView]) loadPlace(newView);
     });
-    // 切到别的 App、别的标签页，或者关掉网页：这也算离开，把有改动的存掉
-    const saveAllPlaces = () => LIST_NAMES.forEach((name) => savePlace(name, true));
+    // 切到别的 App、别的标签页，或者关掉网页，也是离开：保存正在看的这个列表页
+    const saveIfOpen = () => {
+      if (LISTS[view.value]) savePlace(view.value);
+    };
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") saveAllPlaces();
+      if (document.visibilityState === "hidden") saveIfOpen();
     });
-    window.addEventListener("pagehide", saveAllPlaces);
 
     watch([irq, irc, irp], () => {
       pgs.value.irr = 0;
