@@ -376,12 +376,14 @@
             <i :style="{width: (pack.total ? pack.done / pack.total * 100 : 0) + '%'}"></i>
           </div>
           <div class="pka">
-            <button v-if="pack.total && !pack.run && !pack.scan && pack.done < pack.total" @click="pkStart">
+            <button v-if="pack.total && !pack.run && !pack.scan && !pack.del && pack.done < pack.total" @click="pkStart">
               {{ pack.done ? '继续下载' : '下载语音包' }}
             </button>
             <button v-if="pack.run" @click="pkPause">暂停</button>
             <button v-if="pack.scan" disabled>核对中…</button>
-            <button v-if="pack.done && !pack.run && !pack.scan" class="ghost" @click="pkClear">删除</button>
+            <!-- 删除时变灰并显示"正在删除…"，防止连点 -->
+            <button v-if="pack.del" disabled>正在删除…</button>
+            <button v-else-if="pack.done && !pack.run && !pack.scan" class="ghost" @click="pkClear">删除</button>
           </div>
           <small class="pkm" v-if="pack.msg || pack.usage">
             {{ pack.msg }} <span v-if="pack.usage">本机已用 {{ pack.usage }}</span>

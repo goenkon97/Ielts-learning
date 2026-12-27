@@ -532,15 +532,22 @@ createApp({
               r.onerror = () => rej(r.error);
             }),
         );
+      /* 删除全部语音：把存语音的整个数据库删掉。
+         返回 true  = 浏览器确认已经删完；
+         返回 false = 等了 5 秒还没删完，多半是别的标签页也开着本站、正占着语音库。
+                      这时删除是在"排队"，那个页面一关，浏览器会接着删。
+         真的出错会往外抛，由调用的地方告诉用户，不能假装成功。 */
       window.__idbDrop = async () => {
         try {
           const db = await idbOpen();
-          db.close();
-        } catch (e) {}
-        IDBPm = null;
-        await new Promise((res) => {
-          const q = indexedDB.deleteDatabase(IDBN);
-          q.onsuccess = q.onerror = q.onblocked = () => res();
+          db.close(); // 自己先松手，不然会挡住自己
+        } catch (e) {} // 打不开也没关系，下面照样可以删
+        IDBPm = null; // 旧的连接作废，下次要用时重新打开
+        return new Promise((resolve, reject) => {
+          const request = indexedDB.deleteDatabase(IDBN);
+          request.onsuccess = () => resolve(true); // 只有这里才算真的删完
+          request.onerror = () => reject(request.error || new Error("删除失败"));
+          setTimeout(() => resolve(false), 5000); // 最多等 5 秒，不让页面一直卡着
         });
       };
       const FAST = (() => {
@@ -4504,6 +4511,8 @@ createApp({
       fail: 0,
       msg: "",
       usage: "",
+      usedMB: 0, // 本机已用多少 MB（只有数字，方便判断；usage 是给人看的文字）
+      del: false, // 正在删除
     });
     let pkIds = [],
       pkStop = false;
@@ -4511,6 +4520,7 @@ createApp({
     const pkUsage = async () => {
       try {
         const e = await navigator.storage.estimate();
+        pack.usedMB = Math.round((e.usage || 0) / 1048576);
         pack.usage =
           Math.round((e.usage || 0) / 1048576) +
           " MB" +
@@ -4638,6 +4648,8 @@ createApp({
     const pkStart = async () => {
       if (pack.run || pack.scan) return;
       pack.run = true;
+      // 开始下载时，把上一次留下的提示（比如"语音已经删除"）清掉；"正在搬旧语音包"那句要留着
+      if (!/^正在把旧语音包/.test(pack.msg)) pack.msg = "";
       pkStop = false;
       pack.fail = 0;
       pack.fi = "";
@@ -4756,30 +4768,51 @@ createApp({
     const pkPause = () => {
       pkStop = true;
     };
+    // 删除语音包
     const pkClear = async () => {
       if (!confirm("删除已下载的语音包？")) return;
       pkStop = true;
+      pack.del = true; // 按钮变成"正在删除…"，避免重复点
+      pack.msg = "正在删除，请稍等…";
       try {
-        await window.__idbDrop();
-      } catch (e) {}
-      try {
-        for (const k of await pkLegacy()) await caches.delete(k);
-      } catch (e) {}
-      LOC.clear();
+        const finished = await window.__idbDrop(); // 删掉语音，并等浏览器确认
+        if (!finished) {
+          // 被别的标签页占着：说清楚原因，"已下载"的数字先不清零
+          pack.msg = "还没删掉：另一个雅思页面正占着语音包。请把其他雅思页面都关掉，再刷新这一页看看。";
+          pack.del = false;
+          return;
+        }
+        for (const k of await pkLegacy()) await caches.delete(k); // 以前老版本存的语音也一起删
+      } catch (e) {
+        // 没删成功就老实说，"已下载"的数字保持不变
+        pack.msg = "没有删除成功（" + ((e && (e.message || e.name)) || "未知原因") + "）。请关掉其他雅思页面，刷新后再试。";
+        pack.del = false;
+        return;
+      }
+      LOC.clear(); // 清空"已下载"清单
       try {
         localStorage.removeItem("ielts_pk_legacy_done");
       } catch (e) {}
       recSave(true);
       pack.done = 0;
-      pack.msg = "已删除";
-      pkUsage();
+      pack.del = false;
+      pack.msg = "语音已经删除。";
+      // 浏览器常常要等网页刷新后，才把硬盘空间还回来。
+      // 所以这里每隔一秒重新量一次"本机已用"，量 3 次；还没变小就告诉用户刷新一下
+      for (let i = 0; i < 3; i++) {
+        await pkUsage();
+        if (pack.usedMB < 30) return; // 已经降下来了（剩下的是网页自己的少量数据）
+        if (pack.run) return; // 又开始下载了，不用再量
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      if (!pack.run) pack.msg = "语音已经删除。刷新一下网页，占用的空间就会变小；没变小的话，把其他雅思页面也关掉再刷新。";
     };
     try {
       const r0 = recLoad();
       if (r0) r0.forEach((i) => LOC.add(i));
     } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 318, t: "12-26 16:15" };
+    const VER = { n: 319, t: "12-27 21:00" };
     const onl = Vue.reactive(Object.create(null)); // 完全空白的表，原因见文件开头
     const ONLK = "ielts_onl_v1";
     let onlC = {};
