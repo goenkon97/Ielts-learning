@@ -1,0 +1,486 @@
+/* ==========================================================================
+   草木皮肤（植物图鉴的样子）
+   --------------------------------------------------------------------------
+   【怎么叠上去的】<html> 上会同时有两个 class，像穿衣服一样一层一层穿：
+     skin-ox     书卷皮肤，写在 style.css 里。这里借用它的版式
+     skin-herb   草木自己的颜色、字体、图案，写在本文件里
+   【为什么看着不累】底色不用纯白，字不用纯黑，颜色都偏灰；顶栏也从深色改成浅色。
+   【文件】植物图案在 img/herb/，字体在 fonts/。没选草木皮肤时，浏览器不会下载它们。
+   ========================================================================== */
+
+/* ---------- 字体 ----------
+   霞鹜文楷：像手写的楷体，只用在标题和按钮上。完整字体有好几 MB，这里只留了页面上会用到的字。
+   EB Garamond：旧书里常见的英文字体，用在英文单词上。
+   font-display: swap 的意思是：字体没下载完时先用系统字体显示，不会一片空白。 */
+@font-face {
+  font-family: "Herb Kai";
+  src: url("../fonts/herb-kai.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Herb Garamond";
+  src: url("../fonts/eb-garamond-500.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Herb Garamond";
+  src: url("../fonts/eb-garamond-400-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+/* ==================== 第一部分：颜色 ==================== */
+html.skin-herb {
+  --bg: #f8f5ec; /* 整个页面的底色：米白 */
+  --card: #fffdf7; /* 卡片的底色，比页面亮一点点 */
+  --text: #37402f; /* 正文文字：很深的橄榄绿 */
+  --sub: #656b59; /* 次要的小字 */
+  --chip: #e9efe2; /* 小标签的底色：浅叶绿 */
+  --line: #dfdbc9; /* 边框、分隔线 */
+  --sk-deep: #4e6b59; /* 主色：选中的按钮、播放键 */
+  --sk-soft: #dbe6d3; /* 浅一档的主色 */
+  --sk-note: #f4f2e5; /* 例句框、展开面板的底色 */
+  --sk-mark: #f5e7bf; /* 重点词的底色：银杏黄 */
+  --sk-mark-text: #5c4818; /* 重点词的文字 */
+  --herb-kai: "Herb Kai", "Kaiti SC", "STKaiti", "Songti SC", serif; /* 中文标题的字体 */
+  --herb-en: "Herb Garamond", Georgia, "Herb Kai", "Songti SC", serif; /* 英文单词的字体 */
+}
+
+/* ==================== 第二部分：把书卷皮肤改成浅色 ==================== */
+
+/* 书卷皮肤用的是 --ox- 开头的颜色，这里把它们换成上面草木的颜色。
+   换完以后，书卷皮肤里用到这些颜色的地方会自动跟着变，不用一条一条重写。 */
+html.skin-ox.skin-herb {
+  --blue: var(--sk-deep); /* 链接、返回按钮 */
+  --ox-navy: var(--sk-deep); /* 原来的深蓝 → 主色 */
+  --ox-gold: #fbfcfa; /* 原来深蓝底上的金字 → 近白色的字 */
+  --ox-gold-d: var(--sk-deep); /* 原来的深金色小字 → 主色 */
+  --ox-paper: var(--bg); /* 原来的奶油纸 → 新底色 */
+  background-color: var(--bg); /* 手机刘海、底部边缘露出来的颜色，和页面连成一片 */
+}
+
+/* ---------- 顶栏：和页面同色，只留一条细线 ---------- */
+html.skin-herb.skin-ox header {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 1px 0 var(--line);
+}
+html.skin-herb.skin-ox header b {
+  color: var(--text);
+}
+html.skin-herb.skin-ox header b .ver,
+html.skin-herb.skin-ox #back {
+  color: var(--sk-deep);
+}
+/* 顶栏右边的圆按钮：回首页、收藏本、复习本 */
+html.skin-herb.skin-ox #homebtn,
+html.skin-herb.skin-ox #favbtn,
+html.skin-herb.skin-ox #revbtn {
+  color: var(--sk-deep);
+  border-color: var(--line);
+  background: var(--card);
+}
+html.skin-herb.skin-ox #homebtn:hover,
+html.skin-herb.skin-ox #favbtn:hover,
+html.skin-herb.skin-ox #revbtn:hover {
+  background: var(--chip);
+}
+
+/* ---------- 首页头部：名字、按钮、搜索框 ---------- */
+html.skin-herb.skin-ox .hhead {
+  margin-bottom: 6px;
+}
+/* 书卷皮肤在这里画了一整块深蓝，草木皮肤不要这块颜色 */
+html.skin-herb.skin-ox .hhead::before {
+  display: none;
+}
+html.skin-herb.skin-ox .hhead .nm {
+  color: var(--text);
+}
+html.skin-herb.skin-ox .hhead .mot {
+  color: var(--sub);
+}
+/* 书卷皮肤这几条用了 !important（强制生效），所以这里也要写上才盖得住 */
+html.skin-herb.skin-ox .pkbtn {
+  background: var(--card) !important;
+  border-color: var(--line) !important;
+  color: var(--sk-deep) !important;
+}
+html.skin-herb.skin-ox .hs {
+  background: var(--card);
+  border-color: var(--line);
+  border-radius: 12px;
+  color: var(--text);
+}
+html.skin-herb.skin-ox .hs input {
+  color: var(--text);
+}
+html.skin-herb.skin-ox .hs input::placeholder,
+html.skin-herb.skin-ox main .stick > input[type="search"]::placeholder {
+  color: var(--sub);
+}
+html.skin-herb.skin-ox .hs svg {
+  color: var(--sk-deep);
+  stroke: var(--sk-deep);
+}
+html.skin-herb.skin-ox .hs:focus-within {
+  box-shadow: 0 0 0 2px var(--sk-soft);
+}
+
+/* ---------- 首页模块卡片 ---------- */
+html.skin-herb.skin-ox .hgrid .tile {
+  border-radius: 4px;
+}
+html.skin-herb.skin-ox .hgrid .tile:hover {
+  border-color: var(--sk-deep);
+}
+/* 书卷皮肤的最后一张是深蓝色；草木皮肤里和其他卡片一样，页面上就没有突兀的深色块 */
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile:last-child {
+  background: var(--card);
+  border-color: var(--line);
+}
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile:last-child::after {
+  color: var(--sk-deep);
+}
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile:last-child h2 {
+  color: var(--text);
+}
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile:last-child p {
+  color: var(--sub);
+}
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile:last-child .ico svg g {
+  stroke: var(--sk-deep) !important;
+}
+
+/* ---------- 形状：角圆一点，看着更柔和 ---------- */
+html.skin-herb.skin-ox main .card,
+html.skin-herb.skin-ox .card,
+html.skin-herb.skin-ox .pkmask .pk {
+  border-radius: 14px;
+}
+/* 序号角标贴着卡片左上角，圆角要和卡片配套（卡片 14px，减去 1px 边框） */
+html.skin-herb.skin-ox .card.lk .word .no,
+html.skin-herb.skin-ox .card.sc .word.sy .no {
+  border-radius: 13px 0 14px 0;
+}
+html.skin-herb.skin-ox main .stick > input[type="search"],
+html.skin-herb.skin-ox .hsl,
+html.skin-herb.skin-ox .seg,
+html.skin-herb.skin-ox .exb,
+html.skin-herb.skin-ox .st.sel {
+  border-radius: 10px;
+}
+html.skin-herb.skin-ox .seg button,
+html.skin-herb.skin-ox .cats button,
+html.skin-herb.skin-ox main .pager button,
+html.skin-herb.skin-ox main .pager select {
+  border-radius: 8px;
+}
+
+/* ---------- 标签和小按钮 ---------- */
+html.skin-herb.skin-ox .cats button:not(.on) {
+  color: var(--sub);
+}
+html.skin-herb.skin-ox .dbtn,
+html.skin-herb.skin-ox .pm,
+html.skin-herb.skin-ox .pchip {
+  background: var(--sk-soft) !important;
+  color: var(--text) !important;
+}
+html.skin-herb.skin-ox .fq.f2 {
+  background: var(--sk-soft);
+  color: var(--text);
+}
+html.skin-herb.skin-ox .fq.f1,
+html.skin-herb.skin-ox .ck.s,
+html.skin-herb.skin-ox .ck.v,
+html.skin-herb.skin-ox .ck.o,
+html.skin-herb.skin-ox .ck.c,
+html.skin-herb.skin-ox .ck.a {
+  background: var(--chip);
+  color: var(--text);
+}
+html.skin-herb.skin-ox .fq.f0 {
+  background: var(--sk-note);
+  color: var(--sub);
+}
+/* 难度标签：越难颜色越深 */
+html.skin-herb.skin-ox .lvb,
+html.skin-herb.skin-ox .lvb.l2 {
+  background: var(--sk-note);
+  color: var(--text);
+}
+html.skin-herb.skin-ox .lvb.l3,
+html.skin-herb.skin-ox .lvb.l4 {
+  background: var(--sk-soft);
+  color: var(--text);
+}
+html.skin-herb.skin-ox .lvb.l6 {
+  background: var(--sk-mark);
+  color: var(--sk-mark-text);
+}
+/* "重"字标签和首页的小标签：全站只有它们用另一种颜色，一眼能看到 */
+html.skin-herb.skin-ox .bd.imp,
+html.skin-herb.skin-ox .kimp,
+html.skin-herb.skin-ox .ltag {
+  background: var(--sk-mark) !important;
+  color: var(--sk-mark-text) !important;
+}
+
+/* ---------- 例句框、表格、弹出提示 ---------- */
+html.skin-herb.skin-ox .exb,
+html.skin-herb.skin-ox .st.sel {
+  background: var(--sk-note);
+  background-image: none;
+  border-color: var(--line);
+}
+html.skin-herb.skin-ox .ircom,
+html.skin-herb.skin-ox .irbot button {
+  background: var(--sk-soft);
+  color: var(--text);
+}
+html.skin-herb.skin-ox .irps b {
+  color: var(--text);
+}
+html.skin-herb.skin-ox .tbar .a {
+  background: var(--sk-soft);
+}
+html.skin-herb.skin-ox .tbar .b {
+  background: var(--sk-mark);
+}
+html.skin-herb.skin-ox .ftoast,
+html.skin-herb.skin-ox .netbox {
+  background: var(--sk-deep);
+  border-color: transparent;
+  color: #fbfcfa;
+  box-shadow: none;
+}
+html.skin-herb.skin-ox .rvstamp {
+  border-color: var(--sk-deep);
+}
+html.skin-herb.skin-ox .netspin {
+  border-color: rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+}
+
+/* 原来写死成黑底金字的几个小按钮、小标签，换成主色 */
+html.skin-herb.skin-ox .dbar button.on,
+html.skin-herb.skin-ox .badges .bd.blue,
+html.skin-herb.skin-ox .stp .n {
+  background: var(--sk-deep) !important;
+  color: #fbfcfa !important;
+}
+
+/* ==================== 第三部分：草木自己的样子 ==================== */
+
+/* ---------- 字体用在哪里 ---------- */
+html.skin-herb.skin-ox {
+  --ox-serif: var(--herb-en); /* 书卷皮肤里的大标题、单词都用这个变量，换掉它就全换了 */
+}
+html.skin-herb.skin-ox header b,
+html.skin-herb.skin-ox .hgrid .tile h2,
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile h2 {
+  font-family: var(--herb-kai);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+html.skin-herb.skin-ox .hhead .nm {
+  font-weight: 500;
+}
+/* 列表里的英文单词 */
+html.skin-herb.skin-ox .card.sc .word > :first-child,
+html.skin-herb.skin-ox .card.sc .chips:not(.sp) .chip,
+html.skin-herb.skin-ox .e1 .ew {
+  font-family: var(--herb-en);
+}
+html.skin-herb.skin-ox .card.sc .chips:not(.sp) .chip {
+  font-size: 18px;
+  line-height: 1.3;
+}
+/* 音标和词性（adj. / v.）用系统字体：EB Garamond 里没有音标符号，混着显示会高低不齐 */
+html.skin-herb.skin-ox .ip,
+html.skin-herb.skin-ox .ps,
+html.skin-herb.skin-ox .ph {
+  font-family: -apple-system, "SF Pro Text", "Helvetica Neue", "PingFang SC", Arial, sans-serif;
+}
+
+/* ---------- 首页：右上角的树枝 ---------- */
+html.skin-herb.skin-ox body:has(.hhead) header {
+  display: flex; /* 原来是三等分的格子，标题在正中间；这里改成从左往右排 */
+  justify-content: flex-start;
+  background: var(--bg) url("../img/herb/branch.svg") right -8px top -8px / 210px auto no-repeat;
+  box-shadow: none; /* 首页顶栏不要底下那条线，树枝才不会像被切断 */
+}
+/* 树枝在右边，所以首页的两个圆按钮移到左边，不和叶子叠在一起 */
+html.skin-herb.skin-ox body:has(.hhead) header #back {
+  display: none;
+}
+html.skin-herb.skin-ox body:has(.hhead) header .hr {
+  order: -1;
+  flex: none;
+}
+html.skin-herb.skin-ox body:has(.hhead) header b {
+  flex: 1;
+  text-align: left;
+}
+
+/* ---------- 首页：六张植物标本卡 ---------- */
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile {
+  align-items: center;
+  min-height: 186px !important;
+  padding: 10px 12px 12px;
+  border-radius: 4px;
+  text-align: center;
+  box-shadow: 0 1px 2px rgba(90, 80, 40, 0.07);
+}
+/* 书卷皮肤的罗马数字编号，这里用植物代替 */
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile::after {
+  display: none;
+}
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile .ico {
+  width: 84px !important;
+  height: 116px !important;
+  margin: 0 auto 6px;
+  background: center / contain no-repeat !important;
+}
+/* 原来的线条图标藏起来，每个格子换成一种植物 */
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile .ico svg {
+  display: none;
+}
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile .ico.i1 {
+  background-image: url("../img/herb/eucalyptus.svg") !important; /* 同义词：尤加利 */
+}
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile .ico.i2 {
+  background-image: url("../img/herb/fern.svg") !important; /* 文章：蕨叶 */
+}
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile .ico.i3 {
+  background-image: url("../img/herb/olive.svg") !important; /* 连接词：橄榄 */
+}
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile .ico.i4 {
+  background-image: url("../img/herb/lavender.svg") !important; /* 短语：薰衣草 */
+}
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile .ico.i5 {
+  background-image: url("../img/herb/ginkgo.svg") !important; /* 语法：银杏 */
+}
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile .ico.i6 {
+  background-image: url("../img/herb/wheat.svg") !important; /* 考试技巧：麦穗 */
+}
+/* 植物和名字之间的细线，像标本卡下面贴的标签 */
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile h2 {
+  width: 100%;
+  margin: auto 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 18px !important;
+}
+
+/* ---------- 学习页：单词卡 ---------- */
+html.skin-herb.skin-ox main .card,
+html.skin-herb.skin-ox .card {
+  border-radius: 4px;
+}
+/* 每张单词卡右上角放一枝植物，六种轮流出现。画在背景里，不会挡住字和按钮 */
+html.skin-herb.skin-ox main .card.sc {
+  background: var(--card) url("../img/herb/eucalyptus.svg") right 10px top 8px / 62px auto no-repeat;
+}
+html.skin-herb.skin-ox main .card.sc:nth-child(6n + 2) {
+  background-image: url("../img/herb/fern.svg");
+}
+html.skin-herb.skin-ox main .card.sc:nth-child(6n + 3) {
+  background-image: url("../img/herb/olive.svg");
+}
+html.skin-herb.skin-ox main .card.sc:nth-child(6n + 4) {
+  background-image: url("../img/herb/lavender.svg");
+}
+html.skin-herb.skin-ox main .card.sc:nth-child(6n + 5) {
+  background-image: url("../img/herb/ginkgo.svg");
+}
+html.skin-herb.skin-ox main .card.sc:nth-child(6n) {
+  background-image: url("../img/herb/wheat.svg");
+}
+/* 展开例句时，右上角会出现"收起"按钮，这时候先把植物藏起来，免得叠在一起 */
+html.skin-herb.skin-ox main .card.sc.show {
+  background-image: none;
+}
+/* 首页搜索提示：鼠标停在某一行时，原来是淡蓝色，换成淡绿色 */
+html.skin-herb.skin-ox .hsl button:hover {
+  background: var(--chip);
+}
+/* 序号角标：浅绿色，不抢单词的视线 */
+html.skin-herb.skin-ox .no,
+html.skin-herb.skin-ox .card.lk .word .no,
+html.skin-herb.skin-ox .card.sc .word.sy .no {
+  border-radius: 3px 0 14px 0;
+  background: var(--chip) !important;
+  color: var(--sk-deep) !important;
+}
+/* 标签做成叶子的形状：左上、右下是尖的，另外两个角是圆的 */
+html.skin-herb.skin-ox .chips .chip,
+html.skin-herb.skin-ox .cf-t,
+html.skin-herb.skin-ox .cats button {
+  border-radius: 3px 15px 3px 15px;
+}
+/* 重点词：整片叶子变成银杏黄，里面的"重"字就不用再加底色了 */
+html.skin-herb.skin-ox .chips .chip:has(.kimp) {
+  background: var(--sk-mark) !important;
+  color: var(--sk-mark-text) !important;
+}
+html.skin-herb.skin-ox .chips .chip .kimp {
+  width: auto;
+  background: none !important;
+  font-family: var(--herb-kai);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* ==================== 第四部分：选皮肤的弹窗 ==================== */
+.sklist {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+/* 每一套皮肤占一行，整行都能点 */
+.skrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* 正在用的那一套：边框加深 */
+.skrow.on {
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+/* 左边的小色块：上面是主色，下面是底色。颜色由 js/app.js 的 SKINS 传进来 */
+.skdot {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 50%;
+}
+.skrow b,
+.skrow small {
+  display: block;
+}
+.skrow small {
+  color: var(--sub);
+  font-size: 13px;
+}
+.skrow i {
+  margin-left: auto;
+  color: var(--blue);
+  font-size: 13px;
+  font-style: normal;
+  white-space: nowrap;
+}

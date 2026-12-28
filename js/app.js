@@ -9,27 +9,42 @@
 const { createApp, ref, computed, watch } = Vue;
 createApp({
   setup() {
-    /* 皮肤：'ox'（Oxford 书卷，默认）或 'classic'（原来的金色质感）。
-       class 在页面最前面的 <script> 里已经加好了；这里的 skin 只用来让按钮上显示当前是哪个，以及处理点击切换。 */
-    const skin = ref(
-      (() => {
-        try {
-          return localStorage.getItem("ieltsSkin") === "classic" ? "classic" : "ox";
-        } catch (e) {
-          return "ox";
-        }
-      })(),
-    );
-    const toggleSkin = () => {
-      skin.value = skin.value === "ox" ? "classic" : "ox";
-      const on = skin.value === "ox",
-        d = document.documentElement;
-      d.classList.toggle("skin-ox", on); // CSS 靠这个 class 切换整站外观
-      if (on) d.setAttribute("data-theme", "light");
-      else d.removeAttribute("data-theme"); // 书卷皮肤只做浅色；经典皮肤恢复跟随系统深浅色
+    /* ---------- 皮肤 ----------
+       所有皮肤的名单，弹窗里就按这个顺序显示。
+         id     存进浏览器的名字，也对应 css/skins.css 里的 skin-名字
+         main   小色块上半边的颜色（主色）
+         paper  小色块下半边的颜色（底色） */
+    const SKINS = [
+      { id: "herb", name: "草木", desc: "植物图鉴，米白配浅绿", main: "#4e6b59", paper: "#f8f5ec" },
+      { id: "ox", name: "书卷", desc: "深蓝配金色", main: "#14213d", paper: "#f5efe2" },
+      { id: "classic", name: "经典", desc: "黑金，会跟着手机的深色模式变", main: "#1d1d1f", paper: "#f4ecd9" },
+    ];
+    // 读出上次选的皮肤。没存过，或者存的名字不在名单里，就用书卷
+    const readSkin = () => {
       try {
-        localStorage.setItem("ieltsSkin", skin.value);
-      } catch (e) {} // 记住选择，下次打开还是这个皮肤
+        const saved = localStorage.getItem("ieltsSkin");
+        return SKINS.some((s) => s.id === saved) ? saved : "ox";
+      } catch (e) {
+        return "ox"; // 有的浏览器不让读存储
+      }
+    };
+    const skin = ref(readSkin()); // 现在用的是哪一套
+    const skinOpen = ref(false); // 选皮肤的弹窗开着没有
+    const skinName = computed(() => SKINS.find((s) => s.id === skin.value).name); // 首页按钮上显示的名字
+
+    // 换皮肤：给 <html> 换上对应的 class，CSS 看到 class 变了，整个网站的样子就跟着变
+    const applySkin = (id) => {
+      const root = document.documentElement; // 就是 <html> 这个标签
+      // toggle 的第二个参数是 true 就加上这个 class，是 false 就去掉
+      root.classList.toggle("skin-ox", id !== "classic"); // 草木也借用书卷的版式，所以除了经典都要加
+      root.classList.toggle("skin-herb", id === "herb"); // 草木自己的颜色、字体和植物图案
+      // 经典皮肤跟着手机的深浅色变；书卷和草木固定用浅色
+      if (id === "classic") root.removeAttribute("data-theme");
+      else root.setAttribute("data-theme", "light");
+      skin.value = id; // 首页按钮上的名字跟着变
+      try {
+        localStorage.setItem("ieltsSkin", id); // 记住选择，下次打开还是这一套
+      } catch (e) {} // 有的浏览器不让存，那就只在这次有效
     };
     const lang = ref("uk"),
       view = ref("home"),
@@ -4812,7 +4827,7 @@ createApp({
       if (r0) r0.forEach((i) => LOC.add(i));
     } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 319, t: "12-27 21:00" };
+    const VER = { n: 320, t: "12-28 14:00" };
     const onl = Vue.reactive(Object.create(null)); // 完全空白的表，原因见文件开头
     const ONLK = "ielts_onl_v1";
     let onlC = {};
@@ -5594,8 +5609,11 @@ createApp({
       techOpen,
       userCount,
       netShow,
+      SKINS,
       skin,
-      toggleSkin,
+      skinName,
+      skinOpen,
+      applySkin,
       FPS,
       favPage,
       favPages,

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -4 84 120" width="84" height="116">
+<g transform="translate(44 64) rotate(4)">
+<path d="M0 0Q3 15.200000000000001 -2 30.400000000000002" stroke="#b9963f" stroke-width="1.400" fill="none"/>
+<path d="M0 0L-32.9 -17.5L-31.8 -22.9L-27.0 -25.6L-24.5 -30.5L-19.2 -31.9L-15.5 -36.0L-10.0 -35.9L-5.3 -38.8L0.0 -29.6L5.3 -38.8L10.0 -35.9L15.5 -36.0L19.2 -31.9L24.5 -30.5L27.0 -25.6L31.8 -22.9L32.9 -17.5Z" fill="#dcbc67" stroke="#dcbc67" stroke-width="2" stroke-linejoin="round"/>
+<path d="M0 0L-23.803843926632496 -21.266485706776308" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>
+<path d="M0 0L-18.054171465530306 -26.32362613116269" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>
+<path d="M0 0L-11.26554362566669 -29.865932545597843" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>
+<path d="M0 0L-3.828622555238363 -31.689557417697078" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>
+<path d="M0 0L3.8286225552383666 -31.689557417697078" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>
+<path d="M0 0L11.265543625666702 -29.865932545597836" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>
+<path d="M0 0L18.054171465530313 -26.323626131162687" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>
+<path d="M0 0L23.803843926632503 -21.266485706776304" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>
+</g>
+<g transform="translate(24 96) rotate(-24)">
+<path d="M0 0Q3 7.6000000000000005 -2 15.200000000000001" stroke="#b9963f" stroke-width="1.400" fill="none"/>
+<path d="M0 0L-16.4 -8.7L-15.9 -11.4L-13.5 -12.8L-12.2 -15.3L-9.6 -16.0L-7.7 -18.0L-5.0 -17.9L-2.6 -19.4L0.0 -14.8L2.6 -19.4L5.0 -17.9L7.7 -18.0L9.6 -16.0L12.2 -15.3L13.5 -12.8L15.9 -11.4L16.4 -8.7Z" fill="#dcbc67" stroke="#dcbc67" stroke-width="2" stroke-linejoin="round"/>
+<path d="M0 0L-11.901921963316248 -10.633242853388154" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>
+<path d="M0 0L-9.027085732765153 -13.161813065581345" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>
+<path d="M0 0L-5.632771812833345 -14.932966272798922" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>
+<path d="M0 0L-1.9143112776191815 -15.844778708848539" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>
+<path d="M0 0L1.9143112776191833 -15.844778708848539" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>
+<path d="M0 0L5.632771812833351 -14.932966272798918" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>
+<path d="M0 0L9.027085732765157 -13.161813065581343" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>
+<path d="M0 0L11.901921963316251 -10.633242853388152" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>
+</g>
+</svg>
