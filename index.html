@@ -501,11 +501,12 @@
           </div>
         </div>
         <div class="chips">
+          <!-- 中间有空格的就是短语（比如 play a key role），加上 mul 这个 class，草木皮肤靠它给短语另一种颜色 -->
           <span
             class="chip"
             v-for="(w, wi) in r[1].split(' · ')"
             :key="w"
-            :class="'cc' + (wi % 6)"
+            :class="['cc' + (wi % 6), {mul: w.includes(' ')}]"
             @click="pickSyn(w, $event, r[0])"
             :title="NU[w] ? NU[w][1] : ''"
           >

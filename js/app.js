@@ -15,7 +15,7 @@ createApp({
          main   小色块上半边的颜色（主色）
          paper  小色块下半边的颜色（底色） */
     const SKINS = [
-      { id: "herb", name: "草木", desc: "植物图鉴，米白配浅绿", main: "#4e6b59", paper: "#f8f5ec" },
+      { id: "herb", name: "草木", desc: "植物图鉴，米白配浅绿", main: "#4e6b59", paper: "#f4f0e4" },
       { id: "ox", name: "书卷", desc: "深蓝配金色", main: "#14213d", paper: "#f5efe2" },
       { id: "classic", name: "经典", desc: "黑金，会跟着手机的深色模式变", main: "#1d1d1f", paper: "#f4ecd9" },
     ];
@@ -4827,7 +4827,7 @@ createApp({
       if (r0) r0.forEach((i) => LOC.add(i));
     } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 320, t: "12-28 14:00" };
+    const VER = { n: 321, t: "12-28 14:20" };
     const onl = Vue.reactive(Object.create(null)); // 完全空白的表，原因见文件开头
     const ONLK = "ielts_onl_v1";
     let onlC = {};

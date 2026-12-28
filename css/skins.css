@@ -33,17 +33,25 @@
 
 /* ==================== 第一部分：颜色 ==================== */
 html.skin-herb {
-  --bg: #f8f5ec; /* 整个页面的底色：米白 */
+  --bg: #f4f0e4; /* 整个页面的底色：米色，比卡片深一档，卡片才会浮起来 */
   --card: #fffdf7; /* 卡片的底色，比页面亮一点点 */
   --text: #37402f; /* 正文文字：很深的橄榄绿 */
   --sub: #656b59; /* 次要的小字 */
   --chip: #e9efe2; /* 小标签的底色：浅叶绿 */
-  --line: #dfdbc9; /* 边框、分隔线 */
+  --line: #ddd7c3; /* 边框、分隔线 */
   --sk-deep: #4e6b59; /* 主色：选中的按钮、播放键 */
   --sk-soft: #dbe6d3; /* 浅一档的主色 */
-  --sk-note: #f4f2e5; /* 例句框、展开面板的底色 */
-  --sk-mark: #f5e7bf; /* 重点词的底色：银杏黄 */
+  --sk-note: #f9f3e3; /* 例句框、展开面板的底色：暖米色 */
+  --sk-mark: #f6e4a8; /* 重点词的底色：银杏黄 */
   --sk-mark-text: #5c4818; /* 重点词的文字 */
+  /* 除了绿色，再加几种植物的颜色。每种颜色固定代表一种东西，看颜色就知道是什么 */
+  --hb-word: #dce8ee; /* 单词：雾蓝 */
+  --hb-word-text: #2f5166;
+  --hb-phr: #f6dccb; /* 短语：陶土橙 */
+  --hb-phr-text: #7d3f22;
+  --hb-play: #b05c3b; /* 播放键：柿子红，全页只有它是这个颜色，一眼找得到 */
+  --hb-violet: #e6e0ee; /* 薰衣草紫 */
+  --hb-violet-text: #5a4d78;
   --herb-kai: "Herb Kai", "Kaiti SC", "STKaiti", "Songti SC", serif; /* 中文标题的字体 */
   --herb-en: "Herb Garamond", Georgia, "Herb Kai", "Songti SC", serif; /* 英文单词的字体 */
 }
@@ -423,7 +431,7 @@ html.skin-herb.skin-ox .cats button {
   border-radius: 3px 15px 3px 15px;
 }
 /* 重点词：整片叶子变成银杏黄，里面的"重"字就不用再加底色了 */
-html.skin-herb.skin-ox .chips .chip:has(.kimp) {
+html.skin-herb.skin-ox .chips .chip:has(.kimp):not(.pchip) {
   background: var(--sk-mark) !important;
   color: var(--sk-mark-text) !important;
 }
@@ -435,7 +443,181 @@ html.skin-herb.skin-ox .chips .chip .kimp {
   font-weight: 400;
 }
 
-/* ==================== 第四部分：选皮肤的弹窗 ==================== */
+/* ==================== 第四部分：颜色的层次 ====================
+   以前标签、标记、按钮全是绿色，混成一片。现在分工：
+     绿色 = 按钮和选中的东西    蓝色 = 单词    橙色 = 短语
+     黄色 = 重点词              柿子红 = 播放键 */
+
+/* ---------- 卡片：加一点影子，和底色分开 ---------- */
+html.skin-herb.skin-ox main .card {
+  box-shadow: 0 1px 2px rgba(90, 80, 40, 0.06), 0 6px 16px -10px rgba(90, 80, 40, 0.22);
+}
+
+/* ---------- 标签：单词蓝色，短语橙色，重点词黄色（黄色写在上面第三部分） ---------- */
+html.skin-herb.skin-ox .chips .chip:not(:has(.kimp)) {
+  background: var(--hb-word) !important;
+  color: var(--hb-word-text) !important;
+}
+html.skin-herb.skin-ox .chips .chip.mul:not(:has(.kimp)),
+html.skin-herb.skin-ox .chips .chip.pchip:not(:has(.kimp)),
+html.skin-herb.skin-ox .chips .chip.pchip:has(.kimp) {
+  background: var(--hb-phr) !important;
+  color: var(--hb-phr-text) !important;
+}
+/* 词性、中文意思、音标跟着标签的颜色走，淡一点就行 */
+html.skin-herb.skin-ox .chips .chip .ps,
+html.skin-herb.skin-ox .chips .chip .ip {
+  color: inherit;
+}
+/* 橙色短语标签里的"重"字：垫一个黄色圆点，和重点词的黄色对应 */
+html.skin-herb.skin-ox .chips .chip.pchip .kimp {
+  width: 18px;
+  height: 18px;
+  background: var(--sk-mark) !important;
+  font-size: 12px;
+}
+/* 标签里的"详情"改成半透明白，不然彩色标签上再叠一块绿色会花 */
+html.skin-herb.skin-ox .chips .chip .dbtn {
+  background: rgba(255, 255, 255, 0.62) !important;
+  color: inherit !important;
+}
+
+/* 收藏本里的"单词""短语"小标签：和上面一样，单词蓝、短语橙 */
+html.skin-herb.skin-ox .fvtags .fk.w {
+  background: var(--hb-word);
+  color: var(--hb-word-text);
+}
+html.skin-herb.skin-ox .fvtags .fk.p {
+  background: var(--hb-phr);
+  color: var(--hb-phr-text);
+}
+
+/* ---------- 单词卡的序号角标：跟着右上角那枝植物换颜色 ---------- */
+html.skin-herb.skin-ox main .card.sc:nth-child(6n + 3) .word.sy .no {
+  background: #e4e8d3 !important; /* 橄榄 */
+  color: #565f34 !important;
+}
+html.skin-herb.skin-ox main .card.sc:nth-child(6n + 4) .word.sy .no {
+  background: var(--hb-violet) !important; /* 薰衣草 */
+  color: var(--hb-violet-text) !important;
+}
+html.skin-herb.skin-ox main .card.sc:nth-child(6n + 5) .word.sy .no,
+html.skin-herb.skin-ox main .card.sc:nth-child(6n) .word.sy .no {
+  background: var(--sk-mark) !important; /* 银杏、麦穗 */
+  color: var(--sk-mark-text) !important;
+}
+
+/* ---------- 例句框 ---------- */
+html.skin-herb.skin-ox .exb,
+html.skin-herb.skin-ox .st.sel {
+  border-color: #e6dabd;
+  box-shadow: none; /* 去掉以前那层往里凹的金色阴影 */
+}
+
+/* ---------- 句子里的标记：像荧光笔，只涂字的下半截 ----------
+   整块涂满的话，一段里标记一多就全是色块；只涂下半截，颜色有了，字还是主角。
+   transparent 60% 的意思是：从上往下 60% 是透明的，剩下的才上色。
+   （旧样式里用了 !important，所以这里也要写上才盖得住） */
+html.skin-herb.skin-ox article mark,
+html.skin-herb.skin-ox .exb mark,
+html.skin-herb.skin-ox .dex mark,
+html.skin-herb.skin-ox .fex mark {
+  padding: 0 1px;
+  border-radius: 0;
+  background: linear-gradient(transparent 60%, #c3dbe7 60%) !important; /* 单词：蓝色 */
+  color: #28495d;
+  font-weight: 600;
+  -webkit-box-decoration-break: clone; /* 标记换行时，两行都完整涂上颜色 */
+  box-decoration-break: clone;
+}
+html.skin-herb.skin-ox article mark.pm,
+html.skin-herb.skin-ox .exb mark.pm,
+html.skin-herb.skin-ox .dex mark.pm,
+html.skin-herb.skin-ox .fex mark.pm,
+html.skin-herb.skin-ox .card.lk .exb mark {
+  background: linear-gradient(transparent 60%, #f5cdb3 60%) !important; /* 短语：橙色 */
+  color: #7d3f22 !important;
+}
+
+/* 短语页和连接词页（.card.lk）的例句里，标出来的都是短语，所以上面也归到橙色 */
+/* 文章里标记很多，字不要太粗，读长文才不累 */
+html.skin-herb.skin-ox article mark {
+  font-weight: 500;
+}
+/* 文章最下面一口气列出几十个标签，颜色再淡一档，不然整面都是橙色和蓝色 */
+html.skin-herb.skin-ox .card.kw .chips .chip:not(:has(.kimp)) {
+  background: #eaf1f4 !important;
+}
+html.skin-herb.skin-ox .card.kw .chips .chip.pchip:not(:has(.kimp)),
+html.skin-herb.skin-ox .card.kw .chips .chip.pchip:has(.kimp) {
+  background: #fbede3 !important;
+}
+
+/* ---------- 播放键 ---------- */
+html.skin-herb.skin-ox .play,
+html.skin-herb.skin-ox main .play,
+html.skin-herb.skin-ox .exb .play {
+  background: var(--hb-play) !important;
+  color: #fffdf7 !important;
+  box-shadow: 0 2px 6px -2px rgba(125, 63, 34, 0.5);
+}
+/* 正在播放：外面一圈淡橙色的光晕（以前这里是写死的金色） */
+html.skin-herb.skin-ox .play.on,
+html.skin-herb.skin-ox main .play.on,
+html.skin-herb.skin-ox .exb .play.on {
+  box-shadow: 0 0 0 4px var(--hb-phr);
+}
+/* 正在播放时跳动的三根小竖条（以前也是写死的金色） */
+html.skin-herb.skin-ox .play .eq i {
+  background: #fffdf7 !important;
+}
+
+/* ---------- 文章列表和分类页 ---------- */
+/* 难度标签：高阶用黄色，其他按难度从蓝到橙 */
+html.skin-herb.skin-ox .lvb.l1,
+html.skin-herb.skin-ox .lvb.l2 {
+  background: var(--hb-word);
+  color: var(--hb-word-text);
+}
+html.skin-herb.skin-ox .lvb.l3,
+html.skin-herb.skin-ox .lvb.l4 {
+  background: var(--hb-phr);
+  color: var(--hb-phr-text);
+}
+html.skin-herb.skin-ox .lvb.l5 {
+  background: var(--sk-mark);
+  color: var(--sk-mark-text);
+}
+/* 话题、考试技巧、单词详情这些页面的线条图标：垫一片叶子形的底色，五种颜色轮流 */
+html.skin-herb.skin-ox main .card .gi {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 3px 15px 3px 15px;
+  background: #dfe9da;
+  stroke: #45624f;
+}
+/* 话题页：图标垫了底色以后变宽了，和文字之间留出空 */
+html.skin-herb.skin-ox main .card.ct {
+  column-gap: 26px;
+}
+html.skin-herb.skin-ox main .card:nth-child(5n + 2) .gi {
+  background: var(--hb-word);
+  stroke: var(--hb-word-text);
+}
+html.skin-herb.skin-ox main .card:nth-child(5n + 3) .gi {
+  background: var(--hb-phr);
+  stroke: var(--hb-phr-text);
+}
+html.skin-herb.skin-ox main .card:nth-child(5n + 4) .gi {
+  background: var(--sk-mark);
+  stroke: var(--sk-mark-text);
+}
+html.skin-herb.skin-ox main .card:nth-child(5n) .gi {
+  background: var(--hb-violet);
+  stroke: var(--hb-violet-text);
+}
+
+/* ==================== 第五部分：选皮肤的弹窗 ==================== */
 .sklist {
   display: grid;
   gap: 8px;
