@@ -3754,21 +3754,51 @@ createApp({
     const swipe = Vue.reactive({ x: 0, isDragging: false, isFlying: false, isLearned: false });
     let startX = 0; // 手指按下时的位置
     let startY = 0;
-    let pointerDown = false; // 手指是不是按着
+    let activePointer = null; // 正按着的那根手指（或鼠标）的编号；null 就是没有按着
     let justDragged = false; // 刚才是不是拖动过（用来分清"拖动"和"点击"）
+    let flyTimer = 0; // 飞走动画的定时器
+    let finishFlying = null; // 飞走动画结束时要做的事；null 就是现在没有卡片在飞
+
+    /* 为什么"移动"和"松开"要让整个窗口（window）来听，而不是让卡片来听：
+       以前只有卡片在听。在卡片边上按下、很快甩到卡片外面再松手，卡片就听不到"松开"，
+       它以为你还按着，鼠标一回来就跟着跑，像粘在鼠标上。
+       窗口包住了整个页面，在哪里松手它都听得到。 */
+    const listenPointer = () => {
+      window.addEventListener("pointermove", swipeMove);
+      window.addEventListener("pointerup", swipeEnd);
+      window.addEventListener("pointercancel", swipeCancel); // 系统打断，比如来电话、变成上下滚动
+      window.addEventListener("blur", swipeCancel); // 按着的时候切到了别的窗口
+    };
+    // 松手以后就不用再听了，要一个一个取消掉，不然每滑一次就多听一份
+    const unlistenPointer = () => {
+      window.removeEventListener("pointermove", swipeMove);
+      window.removeEventListener("pointerup", swipeEnd);
+      window.removeEventListener("pointercancel", swipeCancel);
+      window.removeEventListener("blur", swipeCancel);
+    };
 
     // 手指按下：记住起点
     const swipeStart = (event) => {
-      if (swipe.isFlying || event.button > 0) return; // 上一张还在飞，或者按的是鼠标右键，不理
-      pointerDown = true;
+      if (event.button > 0) return; // 按的是鼠标右键，不理
+      if (activePointer !== null) return; // 已经有一根手指在滑了，第二根手指不理
+      // 上一张还在飞：让它马上飞完，这样连着快滑也不会漏掉
+      if (finishFlying) finishFlying();
+      activePointer = event.pointerId;
       justDragged = false;
       startX = event.clientX;
       startY = event.clientY;
+      listenPointer();
     };
 
     // 手指移动：卡片跟着手指走
     const swipeMove = (event) => {
-      if (!pointerDown) return;
+      if (event.pointerId !== activePointer) return; // 不是刚才按下的那根手指
+      // 双保险：鼠标在动，但是一个键都没按着，说明已经松手了，只是"松开"的通知丢了
+      // （比如 Mac 上按住 control 点击，会弹出菜单，把"松开"吃掉）
+      if (event.pointerType === "mouse" && event.buttons === 0) {
+        swipeCancel();
+        return;
+      }
       const moveX = event.clientX - startX;
       const moveY = event.clientY - startY;
       if (!swipe.isDragging) {
@@ -3776,16 +3806,15 @@ createApp({
         if (Math.abs(moveX) < 8 || Math.abs(moveX) < Math.abs(moveY)) return;
         swipe.isDragging = true;
         justDragged = true;
-        // 让这张卡片一直收到通知，手指滑到卡片外面也不会断
-        event.currentTarget.setPointerCapture(event.pointerId);
       }
       swipe.x = moveX;
     };
 
     // 手指松开：滑得够远就飞走，不够就弹回原位
-    const swipeEnd = () => {
-      if (!pointerDown) return;
-      pointerDown = false;
+    const swipeEnd = (event) => {
+      if (event.pointerId !== activePointer) return;
+      activePointer = null;
+      unlistenPointer();
       if (!swipe.isDragging) return; // 根本没拖动，只是点了一下
       swipe.isDragging = false;
       // Math.abs 是"去掉正负号"：往左往右都一样，只看滑了多远
@@ -3796,9 +3825,10 @@ createApp({
       }
     };
 
-    // 滑动被系统打断（比如来电话、变成上下滚动）：弹回原位，什么都不做
+    // 滑动被打断：弹回原位，什么都不做
     const swipeCancel = () => {
-      pointerDown = false;
+      activePointer = null;
+      unlistenPointer();
       swipe.isDragging = false;
       if (!swipe.isFlying) swipe.x = 0;
     };
@@ -3808,19 +3838,23 @@ createApp({
       const item = reviewDeck.value[0];
       if (!item || swipe.isFlying) return; // 没有卡片，或者上一张还没飞完
       swipe.isFlying = true;
-      // 等动画播完，再真正处理数据；不等的话卡片会瞬间消失，看不到动画
-      setTimeout(() => {
+      // 飞完以后要做的事。先存起来：平时等动画播完再做；要是你急着滑下一张，swipeStart 会提前叫它
+      finishFlying = () => {
+        clearTimeout(flyTimer); // 已经做了，就取消定时器，免得再做第二遍
+        finishFlying = null;
         whenGone(item);
         swipe.x = 0;
         swipe.isFlying = false;
         swipe.isLearned = false;
-      }, FLY_TIME);
+      };
+      // 等动画播完，再真正处理数据；不等的话卡片会瞬间消失，看不到动画
+      flyTimer = setTimeout(finishFlying, FLY_TIME);
     };
 
     // 还没记住，看下一个（左右滑，或点"还没记住"）。
     // direction 只决定往哪边飞：1 = 右，-1 = 左，结果完全一样，都是放到最后
     const skipCard = (direction) => {
-      if (swipe.isFlying) return;
+      if (swipe.isFlying || !reviewDeck.value.length) return; // 上一张还在飞，或者一张卡片都没有
       swipe.x = direction * (window.innerWidth + 100); // 目标在屏幕外面，样式里的过渡动画会让它飞过去
       removeTopCard(postpone);
     };
@@ -3871,6 +3905,7 @@ createApp({
     // 重新进入复习本：从头开始。从详情页回来的不算，保留刚才的顺序
     watch(view, (newView, oldView) => {
       const isFromDetail = oldView === "detail" || oldView === "pdet";
+      if (oldView === "review") swipeCancel(); // 离开复习本时如果还按着，就当作松手，回来时卡片是正的
       if (newView === "review" && !isFromDetail) {
         postponed.value = [];
         lastFinished.value = null;
@@ -4849,7 +4884,7 @@ createApp({
       if (r0) r0.forEach((i) => LOC.add(i));
     } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 324, t: "12-28 15:45" };
+    const VER = { n: 325, t: "12-28 16:50" };
     const onl = Vue.reactive(Object.create(null)); // 完全空白的表，原因见文件开头
     const ONLK = "ielts_onl_v1";
     let onlC = {};
@@ -5772,9 +5807,6 @@ createApp({
       undoFinish,
       swipe,
       swipeStart,
-      swipeMove,
-      swipeEnd,
-      swipeCancel,
       skipCard,
       learnCard,
       blockClickAfterDrag,

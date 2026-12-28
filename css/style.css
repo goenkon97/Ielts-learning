@@ -4135,6 +4135,7 @@ html.skin-ox .netspin {
 .rvstack {
   display: grid;
   padding-bottom: 44px; /* 给后面两张露出来的边留位置 */
+  touch-action: pan-y; /* 告诉手机：上下滑归页面滚动，左右滑归我们处理。写在整叠上，连着快滑才不会漏 */
 }
 .rvcard {
   grid-area: 1 / 1; /* 都放在第 1 行第 1 列 = 叠在一起 */

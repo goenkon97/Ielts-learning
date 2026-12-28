@@ -1177,7 +1177,9 @@
 
       <div class="rv" v-else-if="reviewDeck.length">
         <!-- 卡片堆：只画最上面 3 张，后面两张露出一点边，看起来像一叠 -->
-        <div class="rvstack">
+        <!-- 按下的动作由整叠卡片来听，不是由单张卡片听：上一张还在飞的时候，也能马上滑下一张。
+             "移动"和"松开"不写在这里，在 js/app.js 的 swipeStart 里改成由整个窗口来听 -->
+        <div class="rvstack" @pointerdown="swipeStart" @click.capture="blockClickAfterDrag">
           <div
             class="card rvcard"
             v-for="(item, index) in reviewDeck.slice(0, 3)"
@@ -1186,11 +1188,6 @@
             :style="cardStyle(index)"
             :aria-hidden="index > 0"
             :inert="index > 0"
-            @pointerdown="index === 0 && swipeStart($event)"
-            @pointermove="index === 0 && swipeMove($event)"
-            @pointerup="index === 0 && swipeEnd()"
-            @pointercancel="index === 0 && swipeCancel()"
-            @click.capture="blockClickAfterDrag"
           >
             <!-- 拖动时慢慢浮现的提示，告诉你松手会发生什么 -->
             <template v-if="index === 0">
