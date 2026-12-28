@@ -115,6 +115,20 @@
 
 <!-- 页面结构。{{ }}、v-if、@click 这些由 Vue 处理，用到的变量和函数都在 js/app.js 里 -->
 <div id="app" v-cloak>
+  <!-- ==================== 首页飘落的叶子（只有草木皮肤、只在首页才有） ====================
+       外面的 i 负责往下落，里面的 b 负责左右摇摆和转动，两个动作叠在一起才像真的叶子。
+       每片叶子的位置、大小、快慢写在 js/app.js 的 LEAVES 里，动画写在 css/skins.css 里。
+       aria-hidden 的意思是：这只是装饰，给盲人读屏的软件不用念它。 -->
+  <template v-if="skin==='herb' && view==='home'">
+    <i
+      v-for="(f, i) in LEAVES"
+      :key="'leaf' + i"
+      class="leaf"
+      :class="[f.kind, {front: f.front}]"
+      :style="{left: f.left + '%', width: f.size + 'px', height: f.size + 'px', animationDuration: f.fall + 's', animationDelay: -f.start + 's'}"
+      aria-hidden="true"
+    ><b :style="{animationDuration: f.sway + 's'}"></b></i>
+  </template>
   <header>
     <button id="back" :style="{visibility: view==='home' ? 'hidden' : 'visible'}" @click="goBack">‹ 返回</button>
     <b>

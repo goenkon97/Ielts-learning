@@ -342,6 +342,78 @@ html.skin-herb.skin-ox body:has(.hhead) header::before {
   pointer-events: none; /* 只是装饰，不会挡住点击 */
 }
 
+/* ---------- 首页：飘落的叶子 ----------
+   一共 11 片：7 片小的在卡片后面，4 片大一点的在卡片前面。
+   动画只改位置、角度和透明度，这三样手机算起来最省力，不会卡，也不怎么费电。 */
+.leaf {
+  position: fixed; /* 固定在屏幕上，不会把页面撑长，也不跟着页面滚动 */
+  top: 0;
+  z-index: 0; /* 在卡片后面 */
+  opacity: 0;
+  pointer-events: none; /* 叶子飘到按钮上也不会挡住点击 */
+  animation: leaf-fall linear infinite; /* linear 匀速，infinite 一直循环 */
+}
+.leaf.front {
+  z-index: 6; /* 在卡片和顶栏前面，但在弹窗后面 */
+}
+/* 里面这层才是叶子的图案 */
+.leaf b {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: center / contain no-repeat;
+  animation: leaf-sway ease-in-out infinite alternate; /* alternate 摇过去再摇回来 */
+}
+.leaf.green b {
+  background-image: url("../img/herb/leaf-green.svg");
+}
+.leaf.slim b {
+  background-image: url("../img/herb/leaf-slim.svg");
+}
+.leaf.ginkgo b {
+  background-image: url("../img/herb/leaf-ginkgo.svg");
+}
+.leaf.orange b {
+  background-image: url("../img/herb/leaf-orange.svg");
+}
+/* 往下落：从屏幕顶上落到底下。开头慢慢出现，快到底时慢慢消失，不会突然冒出来 */
+@keyframes leaf-fall {
+  0% {
+    transform: translateY(-40px);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.75;
+  }
+  85% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateY(100vh);
+    opacity: 0;
+  }
+}
+/* 左右摇摆，同时转一点角度 */
+@keyframes leaf-sway {
+  from {
+    transform: translateX(-22px) rotate(-50deg);
+  }
+  to {
+    transform: translateX(22px) rotate(60deg);
+  }
+}
+/* 卡片要盖住后面那 7 片叶子 */
+html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile {
+  position: relative;
+  z-index: 1;
+}
+/* 有人看到动的东西会头晕，会在手机或电脑里打开"减弱动态效果"。打开了就不放叶子 */
+@media (prefers-reduced-motion: reduce) {
+  .leaf {
+    display: none;
+  }
+}
+
 /* ---------- 首页：六张植物标本卡 ---------- */
 html.skin-herb.skin-ox main:has(.hhead) .hgrid .tile {
   align-items: center;

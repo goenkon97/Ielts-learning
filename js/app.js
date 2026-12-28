@@ -46,6 +46,28 @@ createApp({
         localStorage.setItem("ieltsSkin", id); // 记住选择，下次打开还是这一套
       } catch (e) {} // 有的浏览器不让存，那就只在这次有效
     };
+    /* ---------- 草木皮肤：首页飘落的叶子 ----------
+       一行就是一片叶子，想多几片就多加几行，想少就删掉几行。
+         kind   哪种叶子：green 绿叶 / slim 细叶 / ginkgo 银杏 / orange 红褐叶
+         left   从屏幕左边百分之几的地方落下
+         size   大小（像素）
+         fall   从顶上落到底下要几秒，数字越大越慢
+         sway   左右摇摆一个来回要几秒
+         start  一打开页面时，这片叶子已经落了几秒。每片都不同，就不会一起从顶上掉下来
+         front  true 飘在卡片前面；不写就从卡片后面飘过，有远有近才有层次 */
+    const LEAVES = [
+      { kind: "green", left: 6, size: 20, fall: 22, sway: 5, start: 3 },
+      { kind: "ginkgo", left: 21, size: 18, fall: 26, sway: 6, start: 15 },
+      { kind: "slim", left: 36, size: 20, fall: 21, sway: 4.6, start: 9 },
+      { kind: "orange", left: 49, size: 18, fall: 25, sway: 5.4, start: 20 },
+      { kind: "green", left: 64, size: 18, fall: 23, sway: 5.8, start: 6 },
+      { kind: "ginkgo", left: 79, size: 20, fall: 27, sway: 5.2, start: 18 },
+      { kind: "slim", left: 93, size: 20, fall: 20, sway: 4.8, start: 12 },
+      { kind: "ginkgo", left: 14, size: 26, fall: 17, sway: 4.4, start: 7, front: true },
+      { kind: "orange", left: 70, size: 24, fall: 19, sway: 5, start: 2, front: true },
+      { kind: "green", left: 88, size: 26, fall: 18, sway: 4.6, start: 11, front: true },
+      { kind: "slim", left: 44, size: 26, fall: 20, sway: 5.2, start: 15, front: true },
+    ];
     const lang = ref("uk"),
       view = ref("home"),
       artIdx = ref(0),
@@ -4827,7 +4849,7 @@ createApp({
       if (r0) r0.forEach((i) => LOC.add(i));
     } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 323, t: "12-28 14:10" };
+    const VER = { n: 324, t: "12-28 15:45" };
     const onl = Vue.reactive(Object.create(null)); // 完全空白的表，原因见文件开头
     const ONLK = "ielts_onl_v1";
     let onlC = {};
@@ -5610,6 +5632,7 @@ createApp({
       userCount,
       netShow,
       SKINS,
+      LEAVES,
       skin,
       skinName,
       skinOpen,
