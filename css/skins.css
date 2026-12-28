@@ -318,7 +318,17 @@ html.skin-herb.skin-ox .ph {
    右上角要放收藏本、复习本两个图标（和其他页面位置一样），所以树枝放在左边。
    ::before 是用 CSS 凭空加出来的一小块，不用改 index.html，专门拿来放装饰。 */
 html.skin-herb.skin-ox body:has(.hhead) header {
+  display: flex; /* 原来是三格：返回、标题、图标，标题在正中间；这里改成从左往右排 */
   box-shadow: none; /* 首页顶栏不要底下那条线，树枝才不会像被切断 */
+}
+/* 首页没有上一页可以返回，这个按钮本来就看不见，但还占着左边的位置；去掉它，标题才能靠到最左 */
+html.skin-herb.skin-ox body:has(.hhead) header #back {
+  display: none;
+}
+/* 标题 IELTS：靠左，和下面的 Goen Kon 对齐 */
+html.skin-herb.skin-ox body:has(.hhead) header b {
+  flex: 1; /* 占满中间剩下的空，把两个图标推到最右边 */
+  text-align: left;
 }
 html.skin-herb.skin-ox body:has(.hhead) header::before {
   content: "";
