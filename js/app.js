@@ -3743,13 +3743,12 @@ createApp({
     /* ----- 复习本：左右滑动 -----
        手指按下 → 移动 → 松开，浏览器分别通知我们三次（pointerdown / pointermove / pointerup）。
        鼠标拖动也是同样的三个通知，所以电脑上也能滑。 */
-    /* 松手时，下面两种情况满足一种，卡片就飞走；都不满足就弹回来：
-         ① 慢慢拖：拖得够远（SWIPE_DISTANCE）
-         ② 轻轻甩：甩得够快（FLICK_SPEED），距离很短也算 */
-    const SWIPE_DISTANCE = 60; // 慢慢拖：要拖过多少像素
-    const FLICK_SPEED = 0.25; // 轻轻甩：松手前的速度，单位是"每毫秒多少像素"。嫌不够灵敏就改小
-    const FLICK_DISTANCE = 12; // 轻轻甩：至少也要动这么多像素，免得手抖一下就飞走
-    const FLICK_TIME = 100; // 只看松手前最后 100 毫秒的速度，前面拖得多慢都不管
+    /* 卡片什么时候飞走，只看拖了多远：
+         ① 拖过 20 像素（大概 3 毫米）再松手 → 飞走
+         ② 拖过 60 像素 → 不用等松手，直接飞走
+       都没到就弹回来。嫌不够灵敏，把这两个数字改小就行。 */
+    const RELEASE_DISTANCE = 20;
+    const AUTO_DISTANCE = 60;
     const FLY_TIME = 240; // 卡片飞出去的动画时间，单位毫秒
 
     // 滑动的状态：
@@ -3761,7 +3760,6 @@ createApp({
     let startX = 0; // 手指按下时的位置
     let startY = 0;
     let activePointer = null; // 正按着的那根手指（或鼠标）的编号；null 就是没有按着
-    let track = []; // 最近 100 毫秒里手指经过的位置，每一项是 { x 位置, time 时间 }，用来算甩得多快
     let justDragged = false; // 刚才是不是拖动过（用来分清"拖动"和"点击"）
     let flyTimer = 0; // 飞走动画的定时器
     let finishFlying = null; // 飞走动画结束时要做的事；null 就是现在没有卡片在飞
@@ -3794,7 +3792,6 @@ createApp({
       justDragged = false;
       startX = event.clientX;
       startY = event.clientY;
-      track = [{ x: event.clientX, time: event.timeStamp }]; // 从按下的地方开始记
       listenPointer();
     };
 
@@ -3804,61 +3801,45 @@ createApp({
       // 双保险：鼠标在动，但是一个键都没按着，说明已经松手了，只是"松开"的通知丢了
       // （比如 Mac 上按住 control 点击，会弹出菜单，把"松开"吃掉）
       if (event.pointerType === "mouse" && event.buttons === 0) {
-        swipeCancel();
+        releaseCard();
         return;
       }
-      // 记下现在的位置和时间，太早以前的丢掉
-      track.push({ x: event.clientX, time: event.timeStamp });
-      track = track.filter((point) => event.timeStamp - point.time <= FLICK_TIME);
-
       const moveX = event.clientX - startX;
       const moveY = event.clientY - startY;
       if (!swipe.isDragging) {
-        // 刚开始动：横着动超过 8 像素、而且横的比竖的多，才算在滑卡片。这样上下滚页面、普通点击都不受影响
-        if (Math.abs(moveX) < 8 || Math.abs(moveX) < Math.abs(moveY)) return;
+        // 刚开始动：横着动超过 6 像素才算在滑卡片，这样普通点击不受影响
+        if (Math.abs(moveX) < 6) return;
+        // 明显是在上下滚页面（竖的比横的多一半以上），也不算。稍微滑歪一点没关系，照样能滑
+        if (Math.abs(moveY) > Math.abs(moveX) * 1.5) return;
         swipe.isDragging = true;
         justDragged = true;
       }
       swipe.x = moveX;
+      // 拖得够远了，不等松手，直接飞走。Math.abs 是"去掉正负号"：往左往右都一样，只看远近
+      if (Math.abs(moveX) > AUTO_DISTANCE) releaseCard();
     };
 
-    // 算松手前甩得多快：速度 = 走了多远 ÷ 用了多久。正数是往右甩，负数是往左甩
-    const flickSpeed = (now) => {
-      const recent = track.filter((point) => now - point.time <= FLICK_TIME);
-      if (!recent.length) return 0; // 松手前停住了 100 毫秒以上，不算甩
-      const first = recent[0];
-      const last = recent[recent.length - 1];
-      return (last.x - first.x) / Math.max(now - first.time, 1); // 至少按 1 毫秒算，避免除以 0
-    };
-
-    // 手指松开：拖得够远，或者甩得够快，就飞走；不然弹回原位
-    const swipeEnd = (event) => {
-      if (event.pointerId !== activePointer) return;
-      activePointer = null;
+    // 放开卡片：拖得够远就飞走，不够就弹回原位。松手、拖够远、被系统打断，最后都走这里
+    const releaseCard = () => {
+      activePointer = null; // 这一次滑动结束了，之后手指再怎么动都不管，直到下一次按下
       unlistenPointer();
       if (!swipe.isDragging) return; // 根本没拖动，只是点了一下
       swipe.isDragging = false;
-      const speed = flickSpeed(event.timeStamp);
-      // Math.abs 是"去掉正负号"：往左往右都一样，只看大小
-      const isFar = Math.abs(swipe.x) > SWIPE_DISTANCE;
-      const isFlick = Math.abs(speed) > FLICK_SPEED && Math.abs(swipe.x) > FLICK_DISTANCE;
-      // 卡片偏右、手却在往左甩（或者反过来），说明你反悔了，想把它放回去，那就不飞走。
-      // 两个数同正或同负，乘起来大于 0，就是同一个方向
-      const isBack = Math.abs(speed) > FLICK_SPEED && speed * swipe.x < 0;
-      if ((isFar || isFlick) && !isBack) {
+      if (Math.abs(swipe.x) > RELEASE_DISTANCE) {
         skipCard(swipe.x > 0 ? 1 : -1); // 往哪边滑，就往哪边飞
       } else {
-        swipe.x = 0; // 滑得不够远，弹回来
+        swipe.x = 0; // 只动了一点点，弹回来
       }
     };
 
-    // 滑动被打断：弹回原位，什么都不做
-    const swipeCancel = () => {
-      activePointer = null;
-      unlistenPointer();
-      swipe.isDragging = false;
-      if (!swipe.isFlying) swipe.x = 0;
+    // 手指松开
+    const swipeEnd = (event) => {
+      if (event.pointerId === activePointer) releaseCard(); // 只认刚才按下的那根手指
     };
+
+    // 滑动被打断（比如手机以为你要上下滚页面，或者切到了别的窗口）：也按"拖了多远"来算，
+    // 已经拖过 20 像素就照样飞走，不会白滑一次
+    const swipeCancel = () => releaseCard();
 
     // 让最上面那张卡片离开。滑动和 Learned 按钮共用这一段，区别只在最后做什么（whenGone）
     const removeTopCard = (whenGone) => {
@@ -3917,7 +3898,7 @@ createApp({
 
     // 拖动时卡片上"还没记住"提示的深浅：0 = 看不见，1 = 最清楚。滑得越远越清楚，往哪边滑都一样
     const stampStyle = () => ({
-      opacity: Math.min(1, Math.abs(swipe.x) / SWIPE_DISTANCE),
+      opacity: Math.min(1, Math.abs(swipe.x) / AUTO_DISTANCE),
       // 卡片往右走，提示就放左边；往左走，就放右边。这样它总在还看得见的那一侧，不会跟着跑出屏幕
       left: swipe.x > 0 ? "24%" : "76%",
     });
@@ -3932,7 +3913,7 @@ createApp({
     // 重新进入复习本：从头开始。从详情页回来的不算，保留刚才的顺序
     watch(view, (newView, oldView) => {
       const isFromDetail = oldView === "detail" || oldView === "pdet";
-      if (oldView === "review") swipeCancel(); // 离开复习本时如果还按着，就当作松手，回来时卡片是正的
+      if (oldView === "review") swipeCancel(); // 离开复习本时如果还按着，就当作松手
       if (newView === "review" && !isFromDetail) {
         postponed.value = [];
         lastFinished.value = null;
@@ -4911,7 +4892,7 @@ createApp({
       if (r0) r0.forEach((i) => LOC.add(i));
     } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 326, t: "12-28 16:55" };
+    const VER = { n: 327, t: "12-28 16:50" };
     const onl = Vue.reactive(Object.create(null)); // 完全空白的表，原因见文件开头
     const ONLK = "ielts_onl_v1";
     let onlC = {};
