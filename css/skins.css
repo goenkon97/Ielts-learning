@@ -314,24 +314,22 @@ html.skin-herb.skin-ox .ph {
   font-family: -apple-system, "SF Pro Text", "Helvetica Neue", "PingFang SC", Arial, sans-serif;
 }
 
-/* ---------- 首页：右上角的树枝 ---------- */
+/* ---------- 首页：左上角的树枝 ----------
+   右上角要放收藏本、复习本两个图标（和其他页面位置一样），所以树枝放在左边。
+   ::before 是用 CSS 凭空加出来的一小块，不用改 index.html，专门拿来放装饰。 */
 html.skin-herb.skin-ox body:has(.hhead) header {
-  display: flex; /* 原来是三等分的格子，标题在正中间；这里改成从左往右排 */
-  justify-content: flex-start;
-  background: var(--bg) url("../img/herb/branch.svg") right -8px top -8px / 210px auto no-repeat;
   box-shadow: none; /* 首页顶栏不要底下那条线，树枝才不会像被切断 */
 }
-/* 树枝在右边，所以首页的两个圆按钮移到左边，不和叶子叠在一起 */
-html.skin-herb.skin-ox body:has(.hhead) header #back {
-  display: none;
-}
-html.skin-herb.skin-ox body:has(.hhead) header .hr {
-  order: -1;
-  flex: none;
-}
-html.skin-herb.skin-ox body:has(.hhead) header b {
-  flex: 1;
-  text-align: left;
+html.skin-herb.skin-ox body:has(.hhead) header::before {
+  content: "";
+  position: absolute; /* 脱离排队，不会把标题和图标挤歪 */
+  top: -6px;
+  left: -6px;
+  width: 150px;
+  height: 65px;
+  background: url("../img/herb/branch.svg") center / contain no-repeat;
+  transform: scaleX(-1); /* 原图是从右边伸进来的，左右翻过来就变成从左边伸进来 */
+  pointer-events: none; /* 只是装饰，不会挡住点击 */
 }
 
 /* ---------- 首页：六张植物标本卡 ---------- */
