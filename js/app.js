@@ -1780,10 +1780,10 @@ createApp({
                 ? "收藏本"
                 : view.value === "review"
                   ? "复习本"
-                  : view.value === "pdet"
-                    ? "短语详情"
-                    : view.value === "detail"
-                      ? "单词详情"
+                  : view.value === "detail"
+                    ? kindOf(detailW.value) === "p"
+                      ? "短语详情"
+                      : "单词详情"
                       : view.value === "link"
                         ? "连接词"
                         : view.value === "phr"
@@ -3421,9 +3421,9 @@ createApp({
     };
 
     // 重新进入收藏本或复习本时，恢复成"全部隐藏"。
-    // 从单词详情（detail）或短语详情（pdet）返回的不算，保留你刚才的样子
+    // 从详情页（detail）返回的不算，保留你刚才的样子
     watch(view, (newView, oldView) => {
-      const isFromDetail = oldView === "detail" || oldView === "pdet";
+      const isFromDetail = oldView === "detail";
       if (isBook(newView) && !isFromDetail) {
         favHide.value = true;
         clearFlipped();
@@ -3912,7 +3912,7 @@ createApp({
 
     // 重新进入复习本：从头开始。从详情页回来的不算，保留刚才的顺序
     watch(view, (newView, oldView) => {
-      const isFromDetail = oldView === "detail" || oldView === "pdet";
+      const isFromDetail = oldView === "detail";
       if (oldView === "review") swipeCancel(); // 离开复习本时如果还按着，就当作松手
       if (newView === "review" && !isFromDetail) {
         postponed.value = [];
@@ -3923,7 +3923,6 @@ createApp({
     watch(authUser, (user) => {
       if (!user) lastFinished.value = null;
     });
-    const pcur = ref(null); // 当前短语详情的那一行数据（短语库或连接词库里的一行）
     // 按文字找短语：先在短语库、连接词库里找（有完整的释义、用法、例句）；找不到就用"全部短语表"里的中文意思凑一个简单版
     let PHL = null;
     const phrRow = (t) => {
@@ -3950,25 +3949,10 @@ createApp({
             .toLowerCase()
             .trim();
     }; // 收藏用的标准写法
-    let pOrigin = null; // 从哪个页面点进的短语详情，返回时回去
-    const openPhr = (t) => {
-      const r = phrRow(t);
-      if (!r) {
-        toast("词库里找不到这条短语");
-        return;
-      }
-      if (view.value !== "pdet") {
-        if (view.value === "art") {
-          const st = document.querySelector("article .st.sel");
-          artSel = st ? { idx: artIdx.value, i: st.dataset.i, y: window.scrollY } : null;
-        }
-        pOrigin = { view: view.value, y: window.scrollY };
-      }
-      pcur.value = r;
-      tip.value = null;
-      view.value = "pdet";
-      window.scrollTo({ top: 0 });
-    };
+    /* 点短语的"详情"。以前短语有一个单独的、内容很少的详情页，所以从收藏本点进去和从同义词点进去看到的不一样。
+       现在全站只有一个详情页：单词和短语都交给 openDetail，从哪里点都一样。
+       这里只做一件事：把写法统一成词库里的标准写法（比如大小写），再打开详情。 */
+    const openPhr = (t) => openDetail(phrKey(t));
     const wk = (w) => {
       w = (w || "").toLowerCase();
       return !DICT[w] && FORM[w] ? FORM[w] : w;
@@ -3983,21 +3967,9 @@ createApp({
       const r = phrRow(f.key);
       return r ? r[3] : "";
     };
-    const openFav = (f) => {
-      const r = phrRow(f.key);
-      if (f.k === "w" && (DICT[f.key] || FORM[f.key] || !r)) {
-        openDetail(f.key);
-        return;
-      }
-      openPhr(f.key);
-    };
+    // 收藏本、复习本里点一条：单词直接打开，短语先统一写法再打开，最后都是同一个详情页
+    const openFav = (f) => (f.k === "p" ? openPhr(f.key) : openDetail(f.key));
     const back = () => {
-      if (view.value === "pdet") {
-        const o = pOrigin || { view: "phr", y: 0 };
-        view.value = o.view;
-        setTimeout(() => window.scrollTo({ top: o.y }), 30);
-        return;
-      }
       if (view.value === "tdet") {
         view.value = "tips";
         return;
@@ -4315,7 +4287,25 @@ createApp({
       const lw = w0.toLowerCase().replace(/’/g, "'");
       const r = lookup(lw);
       const w = r ? r[0] : lw;
-      const senses = r ? r[2] : [];
+      const isPhrase = kindOf(w) === "p"; // 中间有空格的就是短语
+      const row = phrRow(w); // 短语库、连接词库里的那一行；不在库里就是 null
+      let senses = r ? r[2] : [];
+      if (!senses.length && row && row[3]) senses = [["phr.", row[3]]]; // 词典里没有，就用短语库里的意思
+      /* 短语库里另外写好的资料，以前只有旧的短语详情页才看得到，现在放进来：
+           cat   属于哪一类（比如"表达观点"）
+           note  这一类是干什么用的
+           usage 怎么用、要注意什么
+           style 书面 / 口语 / 通用
+         row[0] 是"短语"的，是程序临时凑的简单版，没有这些资料，所以不显示 */
+      const phrase =
+        row && row[0] !== "短语"
+          ? {
+              cat: row[0],
+              note: row[1],
+              usage: row[5],
+              style: row[4] === "W" ? "书面" : row[4] === "S" ? "口语" : "通用",
+            }
+          : null;
       const ipaUk = (IPA[w] || "").split("|")[0]; // 只用英式音标
       const info = detInfo(w);
       let tier = "",
@@ -4427,7 +4417,12 @@ createApp({
       // 例句
       const ex = [],
         seenS = new Set();
-      if (EX[w]) {
+      // 短语库里自带的例句排第一条，它是专门给这条短语写的
+      if (row && row[6]) {
+        seenS.add(row[6].replace(/\*\*/g, ""));
+        ex.push({ s: row[6], t: row[7], src: "短语例句" });
+      }
+      if (EX[w] && !seenS.has(EX[w][0].replace(/\*\*/g, ""))) {
         const k0 = EX[w][0].replace(/\*\*/g, "");
         seenS.add(k0);
         ex.push({ s: EX[w][0], t: EX[w][1], src: "雅思例句" });
@@ -4495,7 +4490,7 @@ createApp({
         sm +=
           T(w) +
           "：" +
-          (info && info.rank ? tier + "词" : "词") +
+          (isPhrase ? "短语" : info && info.rank ? tier + "词" : "词") +
           (senses.length > 1
             ? "，常见词性有 " + ps + "，用在不同句子里意思不同，看词性再选义项"
             : "，词性是 " + ps) +
@@ -4560,6 +4555,8 @@ createApp({
         w,
         senses,
         ipaUk,
+        isPhrase,
+        phrase,
         info,
         tier,
         tierNote,
@@ -4892,7 +4889,7 @@ createApp({
       if (r0) r0.forEach((i) => LOC.add(i));
     } catch (e) {} /* 一打开就从本机记录里建好清单，不等联网 */
     setTimeout(pkInit, 300);
-    const VER = { n: 329, t: "12-28 21:40" };
+    const VER = { n: 330, t: "12-29 10:10" };
     const onl = Vue.reactive(Object.create(null)); // 完全空白的表，原因见文件开头
     const ONLK = "ielts_onl_v1";
     let onlC = {};
@@ -5497,7 +5494,6 @@ createApp({
       if (v === "gram") return "gram" + (gpart.value ? "/" + gpart.value : "");
       if (v === "gdet") return "g/" + GR.indexOf(Vue.toRaw(gcur.value));
       if (v === "tdet") return "t/" + TP.indexOf(Vue.toRaw(tcur.value));
-      if (v === "pdet") return "p/" + encodeURIComponent(pcur.value ? pcur.value[2] : "");
       return v;
     });
     const applyHash = (hs) => {
@@ -5538,9 +5534,13 @@ createApp({
       } else if (a === "t" && TP[+parts[1]]) {
         tcur.value = TP[+parts[1]];
         view.value = "tdet";
-      } else if (a === "p" && parts[1] && phrRow(decodeURIComponent(parts[1]))) {
-        pcur.value = phrRow(decodeURIComponent(parts[1]));
-        view.value = "pdet";
+      } else if (a === "p" && parts[1]) {
+        // 旧网址 #/p/短语（以前那个短语详情页）：可能有人存过，照样能打开，只是换成现在的详情页
+        const w = phrKey(decodeURIComponent(parts[1]));
+        dstack.value = [w];
+        detailW.value = w;
+        if (!origin) origin = { view: "home", y: 0 };
+        view.value = "detail";
       } else view.value = "home";
     };
     const EP = Math.random().toString(36).slice(2);
@@ -5827,7 +5827,6 @@ createApp({
       favN,
       isFav,
       toggleFav,
-      pcur,
       favMeaning,
       openFav,
       detailW,

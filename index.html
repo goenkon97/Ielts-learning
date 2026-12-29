@@ -637,7 +637,7 @@
         </div>
       </div>
     </template>
-    <!-- ==================== 单词详情 ==================== -->
+    <!-- ==================== 详情（单词和短语共用这一个页面，从哪里点进来都一样） ==================== -->
     <template v-else-if="view==='detail' && dt">
       <div class="dbar">
         <span class="lv">第 {{ dstack.length }} 层</span>
@@ -662,7 +662,7 @@
         </button>
         <section>
           <div class="dtitle">
-            <h1 class="dw spk" @click="speakWord(dt.w)" title="点击发音">{{ T(dt.w) }}</h1>
+            <h1 class="dw spk" :class="{pdw: dt.isPhrase}" @click="speakWord(dt.w)" title="点击发音">{{ T(dt.w) }}</h1>
             <span class="dprs">
               <span class="dpr" v-if="dt.ipaUk">
                 <span class="acc">英</span>
@@ -670,8 +670,12 @@
               </span>
             </span>
           </div>
-          <div class="badges" v-if="dt.info || isImp(dt.w)">
+          <div class="badges" v-if="dt.info || isImp(dt.w) || dt.isPhrase || dt.phrase">
             <span class="bd imp" v-if="isImp(dt.w)" title="重点：参考牛津 5000 词等级、学术词表和雅思话题挑选，不是雅思官方标准">重</span>
+            <!-- 短语才有的标签：是短语、属于哪一类、书面还是口语 -->
+            <span class="bd blue" v-if="dt.isPhrase">短语</span>
+            <span class="bd" v-if="dt.phrase">{{ dt.phrase.cat }}</span>
+            <span class="bd" v-if="dt.phrase">{{ dt.phrase.style }}</span>
             <span class="bd blue" v-if="dt.info && dt.info.ielts">雅思词表</span>
             <span class="bd blue" v-if="dt.band">雅思约 Band {{ dt.band }}</span>
             <span class="bd" v-if="dt.tier">{{ dt.tier }}</span>
@@ -687,6 +691,9 @@
           <h3>释义</h3>
           <div class="sn" v-for="(m, i) in dt.senses" :key="i"><i class="ps">{{ m[0] }}</i>{{ m[1] }}</div>
           <p class="note" v-if="!dt.senses.length">词典里没有找到这个词。</p>
+          <!-- 用法和场景：短语库、连接词库里写好的说明 -->
+          <p class="note" v-if="dt.phrase && dt.phrase.usage">用法：{{ dt.phrase.usage }}</p>
+          <p class="note" v-if="dt.phrase && dt.phrase.note">场景：{{ dt.phrase.note }}</p>
           <p class="note" v-if="dt.forms.length">词形变化：{{ dt.forms.join('、') }}</p>
         </section>
         <!-- 例句：紧跟在释义下面，不用往下滑就能看到。
@@ -1005,7 +1012,8 @@
             <u v-if="i === dt.curated && dt.curated" class="sepl">以下为拼写相近</u>
           </div>
         </section>
-        <section>
+        <!-- 词根词缀是拆单词用的，短语拆不了，所以短语不显示这一块 -->
+        <section v-if="!dt.isPhrase">
           <h3>词根词缀 <small>自动拆解，仅供参考</small></h3>
           <div class="mp" v-if="dt.parts.length">
             <span class="pt" v-for="(x, i) in dt.parts" :key="i">
@@ -1280,61 +1288,6 @@
         已学完 <b>{{ lastFinished.key }}</b>
         <button type="button" @click="undoFinish">撤销</button>
       </p>
-    </template>
-    <!-- ==================== 短语详情 ==================== -->
-    <template v-else-if="view==='pdet' && pcur">
-      <div class="card dall">
-        <button
-          class="favstar"
-          type="button"
-          v-if="favOn"
-          :class="{on: isFav(kindOf(pcur[2]), pcur[2])}"
-          @click="toggleFav(kindOf(pcur[2]), pcur[2])"
-          :aria-label="isFav(kindOf(pcur[2]), pcur[2]) ? '取消收藏' : '收藏'"
-          :title="isFav(kindOf(pcur[2]), pcur[2]) ? '取消收藏' : '收藏'"
-        >
-          <svg viewBox="0 0 24 24" width="26" height="26" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
-            <path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.4L5.5 21V4.5a1 1 0 0 1 1-1z" />
-          </svg>
-        </button>
-        <section>
-          <div class="dtitle">
-            <h1 class="dw pdw spk" @click="speakWord(pcur[2])" title="点击发音">{{ T(pcur[2]) }}</h1>
-          </div>
-          <div class="badges">
-            <span class="bd imp" v-if="isImp(pcur[2])" title="重点短语">重</span>
-            <span class="bd blue">短语</span>
-            <span class="bd" v-if="pcur[0] !== '短语'">{{ pcur[0] }}</span>
-            <span class="bd">{{ pcur[4] === 'W' ? '书面' : pcur[4] === 'S' ? '口语' : '通用' }}</span>
-          </div>
-        </section>
-        <section>
-          <h3>释义</h3>
-          <div class="sn">{{ pcur[3] || '暂无中文释义' }}</div>
-          <p class="note" v-if="pcur[1]">{{ pcur[1] }}</p>
-          <p class="note" v-if="pcur[5]">用法：{{ pcur[5] }}</p>
-        </section>
-        <section v-if="pcur[6]">
-          <h3>例句 <small>点例句里的单词可以看意思</small></h3>
-          <div class="dex" @mouseleave="hideTip">
-            <p
-              v-html="wrap(sHtml(pcur[6]))"
-              @dblclick.stop="showTip($event, 'lk')"
-              @click.stop="clickSay($event)"
-            ></p>
-            <small>{{ pcur[7] }}</small>
-            <button
-              class="play"
-              :class="{on: playing === pcur[6]}"
-              @click="sayText(pcur[6], $event)"
-              :title="playing === pcur[6] ? '停止' : '朗读例句'"
-            >
-              <span class="eq" v-if="playing === pcur[6]"><i></i><i></i><i></i></span>
-              <template v-else>▶</template>
-            </button>
-          </div>
-        </section>
-      </div>
     </template>
     <!-- ==================== 短语库 ==================== -->
     <template v-else-if="view==='phr'">
